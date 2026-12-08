@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
+import { RecubeShowcaseReel } from "../components/RecubeShowcaseReel";
 
 const FEATURES = [
   {
@@ -154,6 +155,9 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Product Promo Reel (Short-form Showcase) */}
+      <RecubeShowcaseReel />
 
       {/* Core Modules */}
       <section className="space-y-5">
