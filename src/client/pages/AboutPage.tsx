@@ -15,7 +15,7 @@ export function AboutPage() {
           />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">
-              About re<span className="text-emerald-400">cube</span>
+              About Re<span className="text-emerald-400">cube</span>
             </h1>
             <p className="text-sm text-zinc-400">
               Open-source speedcubing study, algorithm explorer, and 3D reconstruction platform.
@@ -23,7 +23,7 @@ export function AboutPage() {
           </div>
         </div>
         <p className="mt-4 text-sm leading-relaxed text-zinc-300">
-          <strong>recube</strong> is an independent, ad-free, open-source project built to help speedcubers study
+          <strong>Recube</strong> is an independent, ad-free, open-source project built to help speedcubers study
           real competition solves in interactive 3D, compare solutions on identical scrambles, and discover which
           OLL, PLL, and ZBLL algorithms top cubers actually use in competition.
         </p>
@@ -80,7 +80,7 @@ export function AboutPage() {
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
               Official competition metadata, podium results, round attempts, solver WCA IDs, countries, and avatars
-              are retrieved via the public WCA API. recube is an independent community project and is not affiliated
+              are retrieved via the public WCA API. Recube is an independent community project and is not affiliated
               with or endorsed by the World Cube Association.
             </p>
           </div>

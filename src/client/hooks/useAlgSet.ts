@@ -7,7 +7,7 @@ export interface CommunityAlgRow {
   group_name: string;
   case_name: string;
   alg: string;
-  diagram_mode: "OLL" | "PLL" | "FULL" | "F2L";
+  diagram_mode: "OLL" | "PLL" | "FULL" | "F2L" | "NONE";
   notes: string | null;
   author: string | null;
   created_at: string;
@@ -16,18 +16,7 @@ export interface CommunityAlgRow {
 const staticSetCache = new Map<string, CuratedAlgCase[]>();
 const mergedSetCache = new Map<string, CuratedAlgCase[]>();
 
-const STATIC_JSON_SETS = new Set<AlgSetId>([
-  "oll",
-  "pll",
-  "f2l",
-  "coll",
-  "cmll",
-  "wv",
-  "sv",
-  "ell",
-  "zbls",
-  "zbll",
-]);
+const BUNDLED_ONLY_SETS = new Set<AlgSetId>(["2look-oll", "2look-pll"]);
 
 function mergeCommunityIntoSet(
   setId: AlgSetId,
@@ -142,7 +131,7 @@ export function useAlgSet(setId: AlgSetId | "sheet") {
     setLoading(true);
 
     const loadStatic = async (): Promise<CuratedAlgCase[]> => {
-      if (!STATIC_JSON_SETS.has(setId)) return getCasesBySet(setId);
+      if (BUNDLED_ONLY_SETS.has(setId)) return getCasesBySet(setId);
       if (staticSetCache.has(setId)) return staticSetCache.get(setId)!;
       try {
         const r = await fetch(`/algs/${setId}.json`);

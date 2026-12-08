@@ -12,6 +12,7 @@ import { CompetitionDetailPage } from "./pages/CompetitionDetailPage";
 import { AboutPage } from "./pages/AboutPage";
 import { LearnPage } from "./pages/LearnPage";
 import { TrainerPage } from "./pages/TrainerPage";
+import { HomePage } from "./pages/HomePage";
 
 function ReconsLayout() {
   return (
@@ -29,9 +30,10 @@ export function App() {
         <Navbar />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
           <Routes>
+            <Route path="/" element={<HomePage />} />
+
             {/* Recons section (Solves, Competitions, Scrambles) */}
             <Route element={<ReconsLayout />}>
-              <Route path="/" element={<SolvesPage />} />
               <Route path="/recons" element={<SolvesPage />} />
               <Route path="/solve/:id" element={<SolveDetailPage />} />
               <Route path="/competitions" element={<CompetitionsPage />} />
@@ -50,7 +52,7 @@ export function App() {
         <footer className="border-t border-zinc-900 py-6 text-center text-xs text-zinc-500">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4">
             <span>
-              recube — Open-source speedcubing study &amp; algorithm explorer. Credits to{" "}
+              Recube — Open-source speedcubing study &amp; algorithm explorer. Credits to{" "}
               <a
                 href="https://reco.nz"
                 target="_blank"

@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import { BookOpen, Box, Dumbbell, Layers, Menu, Plus, X } from "lucide-react";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Recons", icon: Box },
+  { to: "/recons", label: "Recons", icon: Box },
   { to: "/algs", label: "Algorithms", icon: Layers },
   { to: "/trainer", label: "Trainer", icon: Dumbbell },
   { to: "/learn", label: "Learn", icon: BookOpen },
@@ -14,9 +14,9 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isActive = (to: string) => {
-    if (to === "/") {
+    if (to === "/recons") {
       return (
-        location.pathname === "/" ||
+        location.pathname === "/recons" ||
         location.pathname.startsWith("/solve/") ||
         location.pathname.startsWith("/competitions") ||
         location.pathname.startsWith("/competition/") ||
@@ -38,7 +38,7 @@ export function Navbar() {
             className="h-8 w-8 rounded-lg shadow-lg shadow-emerald-500/15 ring-1 ring-zinc-800"
           />
           <span className="text-lg">
-            re<span className="text-emerald-400">cube</span>
+            Re<span className="text-emerald-400">cube</span>
           </span>
         </Link>
 

@@ -1,5 +1,24 @@
 import { invertAlg } from "./cube3x3";
 
+export type AlgPuzzleId =
+  | "3x3x3"
+  | "2x2x2"
+  | "4x4x4"
+  | "pyraminx"
+  | "skewb"
+  | "megaminx"
+  | "square1";
+
+export const ALG_PUZZLES: Array<{ id: AlgPuzzleId; name: string; iconClass: string }> = [
+  { id: "3x3x3", name: "3x3x3", iconClass: "event-333" },
+  { id: "2x2x2", name: "2x2x2", iconClass: "event-222" },
+  { id: "4x4x4", name: "4x4x4", iconClass: "event-444" },
+  { id: "pyraminx", name: "Pyraminx", iconClass: "event-pyram" },
+  { id: "skewb", name: "Skewb", iconClass: "event-skewb" },
+  { id: "megaminx", name: "Megaminx", iconClass: "event-minx" },
+  { id: "square1", name: "Square-1", iconClass: "event-sq1" },
+];
+
 export type AlgSetId =
   | "2look-oll"
   | "2look-pll"
@@ -12,7 +31,26 @@ export type AlgSetId =
   | "sv"
   | "ell"
   | "zbls"
-  | "zbll";
+  | "zbll"
+  | "2x2-ortega-oll"
+  | "2x2-ortega-pbl"
+  | "2x2-cll"
+  | "2x2-eg1"
+  | "2x2-eg2"
+  | "4x4-oll-parity"
+  | "4x4-pll-parity"
+  | "pyra-l3e"
+  | "pyra-l4e"
+  | "skewb-sarah"
+  | "mega-eo"
+  | "mega-co"
+  | "mega-ep"
+  | "mega-cp"
+  | "sq1-co"
+  | "sq1-eo"
+  | "sq1-cp"
+  | "sq1-ep"
+  | "sq1-parity";
 
 export interface CuratedAlgCase {
   id: string;
@@ -22,8 +60,8 @@ export interface CuratedAlgCase {
   algs: string[];
   /** Optional custom setup; if omitted, invertAlg(algs[0]) is used */
   setup?: string;
-  /** Recognition mode for 2D LastLayerDiagram */
-  diagramMode: "OLL" | "PLL" | "FULL" | "F2L";
+  /** Recognition mode for 2D/isometric diagram */
+  diagramMode: "OLL" | "PLL" | "FULL" | "F2L" | "NONE";
   notes?: string;
   /** Optional link into /algs?tab=recon&category=...&case=... */
   proCategory?: string;
@@ -33,18 +71,21 @@ export interface CuratedAlgCase {
 
 export interface AlgSetMeta {
   id: AlgSetId;
+  puzzle: AlgPuzzleId;
   name: string;
   shortName: string;
   count: number;
   level: "Beginner" | "Intermediate" | "Advanced" | "Expert";
   description: string;
-  diagramMode: "OLL" | "PLL" | "FULL" | "F2L";
+  diagramMode: "OLL" | "PLL" | "FULL" | "F2L" | "NONE";
   quizSupported: boolean;
 }
 
 export const ALG_SETS: AlgSetMeta[] = [
+  // 3x3x3
   {
     id: "2look-oll",
+    puzzle: "3x3x3",
     name: "2-Look OLL",
     shortName: "2L OLL",
     count: 10,
@@ -55,6 +96,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "2look-pll",
+    puzzle: "3x3x3",
     name: "2-Look PLL",
     shortName: "2L PLL",
     count: 6,
@@ -65,6 +107,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "pll",
+    puzzle: "3x3x3",
     name: "PLL",
     shortName: "PLL",
     count: 21,
@@ -75,6 +118,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "oll",
+    puzzle: "3x3x3",
     name: "OLL",
     shortName: "OLL",
     count: 57,
@@ -85,6 +129,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "f2l",
+    puzzle: "3x3x3",
     name: "F2L",
     shortName: "F2L",
     count: 41,
@@ -95,6 +140,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "coll",
+    puzzle: "3x3x3",
     name: "COLL",
     shortName: "COLL",
     count: 40,
@@ -105,6 +151,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "cmll",
+    puzzle: "3x3x3",
     name: "CMLL",
     shortName: "CMLL",
     count: 42,
@@ -115,6 +162,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "wv",
+    puzzle: "3x3x3",
     name: "Winter Variation",
     shortName: "WV",
     count: 27,
@@ -125,6 +173,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "sv",
+    puzzle: "3x3x3",
     name: "Summer Variation",
     shortName: "SV",
     count: 27,
@@ -135,6 +184,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "ell",
+    puzzle: "3x3x3",
     name: "ELL",
     shortName: "ELL",
     count: 25,
@@ -145,6 +195,7 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "zbls",
+    puzzle: "3x3x3",
     name: "ZBLS",
     shortName: "ZBLS",
     count: 303,
@@ -155,12 +206,234 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "zbll",
+    puzzle: "3x3x3",
     name: "ZBLL",
     shortName: "ZBLL",
     count: 472,
     level: "Expert",
     description: "All 472 1-Look Last Layer algorithms (T, U, L, H, Pi, Sune, Antisune) when LL edges are oriented.",
     diagramMode: "FULL",
+    quizSupported: false,
+  },
+
+  // 2x2x2
+  {
+    id: "2x2-ortega-oll",
+    puzzle: "2x2x2",
+    name: "Ortega OLL",
+    shortName: "Ortega OLL",
+    count: 7,
+    level: "Beginner",
+    description: "Orient the top face on 2x2x2 after solving the first face (Ortega / Varasano).",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "2x2-ortega-pbl",
+    puzzle: "2x2x2",
+    name: "Ortega PBL",
+    shortName: "Ortega PBL",
+    count: 6,
+    level: "Beginner",
+    description: "Permute Both Layers simultaneously to finish 2x2x2.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "2x2-cll",
+    puzzle: "2x2x2",
+    name: "2x2 CLL",
+    shortName: "CLL",
+    count: 40,
+    level: "Intermediate",
+    description: "Solve the entire 2x2 Last Layer in 1 look when the first layer is solved.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "2x2-eg1",
+    puzzle: "2x2x2",
+    name: "EG-1",
+    shortName: "EG-1",
+    count: 40,
+    level: "Advanced",
+    description: "1-Look 2x2 finish when the bottom face has an adjacent corner swap.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "2x2-eg2",
+    puzzle: "2x2x2",
+    name: "EG-2",
+    shortName: "EG-2",
+    count: 40,
+    level: "Advanced",
+    description: "1-Look 2x2 finish when the bottom face has a diagonal corner swap.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
+  // 4x4x4
+  {
+    id: "4x4-oll-parity",
+    puzzle: "4x4x4",
+    name: "4x4 OLL Parity",
+    shortName: "OLL Parity",
+    count: 3,
+    level: "Intermediate",
+    description: "Standard 4x4x4 OLL edge-flip parity algorithms.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "4x4-pll-parity",
+    puzzle: "4x4x4",
+    name: "4x4 PLL Parity",
+    shortName: "PLL Parity",
+    count: 22,
+    level: "Intermediate",
+    description: "4x4x4 PLL parity cases including direct parity-PLL combinations.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
+  // Pyraminx
+  {
+    id: "pyra-l3e",
+    puzzle: "pyraminx",
+    name: "Pyraminx L3E",
+    shortName: "L3E",
+    count: 5,
+    level: "Beginner",
+    description: "Last 3 Edges for Layer-by-Layer Pyraminx.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "pyra-l4e",
+    puzzle: "pyraminx",
+    name: "Pyraminx L4E",
+    shortName: "L4E",
+    count: 37,
+    level: "Intermediate",
+    description: "Last 4 Edges (intuitive/algorithmic V-first Pyraminx finish).",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
+  // Skewb
+  {
+    id: "skewb-sarah",
+    puzzle: "skewb",
+    name: "Sarah's Advanced",
+    shortName: "Sarah Adv",
+    count: 131,
+    level: "Advanced",
+    description: "Full Sarah's Advanced 1-look Skewb algorithms after first face.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
+  // Megaminx
+  {
+    id: "mega-eo",
+    puzzle: "megaminx",
+    name: "Megaminx EO",
+    shortName: "Mega EO",
+    count: 3,
+    level: "Beginner",
+    description: "Orient the 5 Last Layer edges on Megaminx.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "mega-co",
+    puzzle: "megaminx",
+    name: "Megaminx CO",
+    shortName: "Mega CO",
+    count: 16,
+    level: "Intermediate",
+    description: "Orient the 5 Last Layer corners on Megaminx.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "mega-ep",
+    puzzle: "megaminx",
+    name: "Megaminx EP",
+    shortName: "Mega EP",
+    count: 5,
+    level: "Intermediate",
+    description: "Permute the 5 Last Layer edges on Megaminx.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "mega-cp",
+    puzzle: "megaminx",
+    name: "Megaminx CP",
+    shortName: "Mega CP",
+    count: 15,
+    level: "Intermediate",
+    description: "Permute the 5 Last Layer corners on Megaminx.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
+  // Square-1
+  {
+    id: "sq1-co",
+    puzzle: "square1",
+    name: "SQ-1 CO",
+    shortName: "SQ1 CO",
+    count: 7,
+    level: "Beginner",
+    description: "Corner Orientation for Vandenbergh Square-1.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "sq1-eo",
+    puzzle: "square1",
+    name: "SQ-1 EO",
+    shortName: "SQ1 EO",
+    count: 7,
+    level: "Beginner",
+    description: "Edge Orientation for Vandenbergh Square-1.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "sq1-cp",
+    puzzle: "square1",
+    name: "SQ-1 CP",
+    shortName: "SQ1 CP",
+    count: 8,
+    level: "Intermediate",
+    description: "Corner Permutation for Square-1.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "sq1-ep",
+    puzzle: "square1",
+    name: "SQ-1 EP",
+    shortName: "SQ1 EP",
+    count: 49,
+    level: "Advanced",
+    description: "Edge Permutation for Square-1 (non-parity & parity EPs).",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "sq1-parity",
+    puzzle: "square1",
+    name: "SQ-1 Parity",
+    shortName: "SQ1 Parity",
+    count: 5,
+    level: "Intermediate",
+    description: "Essential Square-1 adjacent & opposite edge parity algorithms.",
+    diagramMode: "NONE",
     quizSupported: false,
   },
 ];

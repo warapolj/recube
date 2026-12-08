@@ -21,14 +21,34 @@ const VALID_SETS = new Set([
   "ell",
   "zbls",
   "zbll",
+  "2x2-ortega-oll",
+  "2x2-ortega-pbl",
+  "2x2-cll",
+  "2x2-eg1",
+  "2x2-eg2",
+  "4x4-oll-parity",
+  "4x4-pll-parity",
+  "pyra-l3e",
+  "pyra-l4e",
+  "skewb-sarah",
+  "mega-eo",
+  "mega-co",
+  "mega-ep",
+  "mega-cp",
+  "sq1-co",
+  "sq1-eo",
+  "sq1-cp",
+  "sq1-ep",
+  "sq1-parity",
   "other",
 ]);
 
-function defaultDiagramModeForSet(setId: string): "OLL" | "PLL" | "FULL" | "F2L" {
+function defaultDiagramModeForSet(setId: string): "OLL" | "PLL" | "FULL" | "F2L" | "NONE" {
   if (setId === "oll" || setId === "2look-oll" || setId === "wv" || setId === "sv") return "OLL";
   if (setId === "f2l" || setId === "zbls") return "F2L";
   if (setId === "pll" || setId === "2look-pll") return "PLL";
-  return "FULL";
+  if (setId === "coll" || setId === "cmll" || setId === "ell" || setId === "zbll") return "FULL";
+  return "NONE";
 }
 
 // Public community-contributed algorithms (stored in D1, visible to everyone)

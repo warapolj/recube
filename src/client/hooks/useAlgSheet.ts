@@ -5,7 +5,7 @@ export interface SavedAlgEntry {
   name: string;
   category: string;
   alg: string;
-  diagramMode: "OLL" | "PLL" | "FULL" | "F2L";
+  diagramMode: "OLL" | "PLL" | "FULL" | "F2L" | "NONE";
   notes?: string;
   proCategory?: string;
   proCaseName?: string;

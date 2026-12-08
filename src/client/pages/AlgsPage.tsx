@@ -12,7 +12,14 @@ import {
   Plus,
   X,
 } from "lucide-react";
-import { ALG_SETS, type AlgSetId, type CuratedAlgCase, getSetupForCase } from "../../shared/cubing/algSets";
+import {
+  ALG_PUZZLES,
+  ALG_SETS,
+  type AlgPuzzleId,
+  type AlgSetId,
+  type CuratedAlgCase,
+  getSetupForCase,
+} from "../../shared/cubing/algSets";
 import { useAlgSet } from "../hooks/useAlgSet";
 import { useAlgSheet } from "../hooks/useAlgSheet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
@@ -100,11 +107,11 @@ export function AlgsPage() {
         eyebrow={
           <>
             <Layers className="h-3.5 w-3.5" />
-            1,071+ Standard &amp; Pro Algorithms
+            1,517+ Multi-Puzzle &amp; Pro Algorithms
           </>
         }
         title="Algorithm Library"
-        subtitle="Browse complete standard algorithm sets (OLL, PLL, F2L, COLL, CMLL, WV, SV, ELL, ZBLS, ZBLL) or explore real algorithms used by top cubers in competition reconstructions."
+        subtitle="Browse complete algorithm sets across 7 WCA puzzles (3x3, 2x2, 4x4, Pyraminx, Skewb, Megaminx, Square-1) or explore real algorithms used by top cubers in competition reconstructions."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -147,7 +154,7 @@ export function AlgsPage() {
             {
               id: "standard",
               label: "Standard Algorithms",
-              badge: "1,071",
+              badge: "1,517",
               icon: <BookMarked className="h-4 w-4" />,
             },
             {
@@ -178,7 +185,12 @@ function StandardAlgsView({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlSet = searchParams.get("set") || "oll";
+  const urlCaseId = searchParams.get("case") || "";
   const activeSet: AlgSetId = ALG_SETS.some((s) => s.id === urlSet) ? (urlSet as AlgSetId) : "oll";
+  const setMeta = ALG_SETS.find((s) => s.id === activeSet)!;
+  const activePuzzle: AlgPuzzleId = setMeta.puzzle;
+  const puzzleSets = useMemo(() => ALG_SETS.filter((s) => s.puzzle === activePuzzle), [activePuzzle]);
+  const puzzleInfo = ALG_PUZZLES.find((p) => p.id === activePuzzle) ?? ALG_PUZZLES[0];
 
   const { cases, loading } = useAlgSet(activeSet);
   const { isPinned, togglePin } = useAlgSheet();
@@ -190,7 +202,12 @@ function StandardAlgsView({
   const [selectedAlgIdx, setSelectedAlgIdx] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const setMeta = ALG_SETS.find((s) => s.id === activeSet)!;
+  // Auto-open case drawer when navigated with ?case=<caseId> (e.g. from Trainer)
+  useEffect(() => {
+    if (!urlCaseId || cases.length === 0) return;
+    const match = cases.find((c) => c.id === urlCaseId || c.name === urlCaseId);
+    if (match) setSelectedCase(match);
+  }, [urlCaseId, cases]);
 
   useEffect(() => {
     setGroupFilter("ALL");
@@ -235,17 +252,35 @@ function StandardAlgsView({
     const next = new URLSearchParams(searchParams);
     next.set("tab", "standard");
     next.set("set", setId);
+    next.delete("case");
     setSearchParams(next, { replace: true });
   };
 
+  const selectPuzzle = (puzzleId: AlgPuzzleId) => {
+    const firstSet = ALG_SETS.find((s) => s.puzzle === puzzleId);
+    if (firstSet) selectSet(firstSet.id);
+  };
+
   return (
-    <div className="space-y-5">
-      {/* Set Selector Pills */}
+    <div className="space-y-4">
+      {/* Puzzle Selector */}
+      <PillTabs<AlgPuzzleId>
+        variant="compact"
+        activeId={activePuzzle}
+        onChange={selectPuzzle}
+        items={ALG_PUZZLES.map((p) => ({
+          id: p.id,
+          label: p.name,
+          icon: <span className={`cubing-icon ${p.iconClass} text-sm`} aria-hidden="true" />,
+        }))}
+      />
+
+      {/* Set Selector Pills (scoped to active puzzle) */}
       <PillTabs<AlgSetId>
         variant="compact"
         activeId={activeSet}
         onChange={selectSet}
-        items={ALG_SETS.map((s) => ({
+        items={puzzleSets.map((s) => ({
           id: s.id,
           label: s.name,
           badge: s.count,
@@ -320,12 +355,16 @@ function StandardAlgsView({
           <>
             <div className="flex items-start justify-between gap-4 border-b border-zinc-800/90 bg-zinc-900/80 p-5">
               <div className="flex items-center gap-3.5">
-                <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  <LastLayerDiagram
-                    alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
-                    mode={selectedCase.diagramMode}
-                    className="h-full w-full"
-                  />
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  {selectedCase.diagramMode !== "NONE" ? (
+                    <LastLayerDiagram
+                      alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
+                      mode={selectedCase.diagramMode}
+                      className="h-full w-full"
+                    />
+                  ) : (
+                    <span className={`cubing-icon ${puzzleInfo.iconClass} text-3xl text-emerald-400`} />
+                  )}
                 </div>
                 <div>
                   <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
@@ -352,6 +391,7 @@ function StandardAlgsView({
               <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
                 <TwistyCube
                   key={`${selectedCase.id}-${selectedAlgIdx}`}
+                  puzzle={setMeta.puzzle}
                   alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
                   setupAnchor="end"
                   tempoScale={1.3}
@@ -481,12 +521,16 @@ function StandardAlgsView({
                 onClick={() => setSelectedCase(c)}
                 className="flex gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 text-left transition hover:border-zinc-700 hover:bg-zinc-900/70"
               >
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  <LastLayerDiagram
-                    alg={c.algs[0]}
-                    mode={c.diagramMode}
-                    className="h-full w-full"
-                  />
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  {c.diagramMode !== "NONE" ? (
+                    <LastLayerDiagram
+                      alg={c.algs[0]}
+                      mode={c.diagramMode}
+                      className="h-full w-full"
+                    />
+                  ) : (
+                    <span className={`cubing-icon ${puzzleInfo.iconClass} text-2xl text-emerald-400/90`} />
+                  )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
@@ -802,7 +846,7 @@ function ReconAlgsView() {
                       const targetUrl =
                         sv.uses === 1 && sv.solves[0]
                           ? `/solve/${sv.solves[0].id}`
-                          : `/?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(v.normalized_alg)}`;
+                          : `/recons?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(v.normalized_alg)}`;
                       return (
                         <Link
                           key={sv.solver_name}
@@ -896,7 +940,7 @@ function ReconAlgsView() {
                       const targetUrl =
                         sv.uses === 1 && sv.solves[0]
                           ? `/solve/${sv.solves[0].id}`
-                          : `/?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(solversModal.alg)}`;
+                          : `/recons?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(solversModal.alg)}`;
                       return (
                         <Link
                           key={sv.solver_name}

@@ -153,7 +153,7 @@ export function ReconsSubNav() {
         activeId={activeId}
         variant="compact"
         items={[
-          { id: "solves", label: "Solves", to: "/", icon: <Box className="h-3.5 w-3.5" /> },
+          { id: "solves", label: "Solves", to: "/recons", icon: <Box className="h-3.5 w-3.5" /> },
           {
             id: "competitions",
             label: "Competitions",

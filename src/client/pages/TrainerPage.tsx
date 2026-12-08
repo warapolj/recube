@@ -21,7 +21,9 @@ import {
   Upload,
 } from "lucide-react";
 import {
+  ALG_PUZZLES,
   ALG_SETS,
+  type AlgPuzzleId,
   type AlgSetId,
   type CuratedAlgCase,
   getSetupForCase,
@@ -55,6 +57,10 @@ export function TrainerPage() {
     urlSet === "sheet" || ALG_SETS.some((s) => s.id === urlSet)
       ? (urlSet as AlgSetId | "sheet")
       : "2look-oll";
+  const activeSetMeta = activeSet === "sheet" ? null : ALG_SETS.find((s) => s.id === activeSet) ?? null;
+  const activePuzzle: AlgPuzzleId = activeSetMeta?.puzzle ?? "3x3x3";
+  const puzzleSets = useMemo(() => ALG_SETS.filter((s) => s.puzzle === activePuzzle), [activePuzzle]);
+  const puzzleInfo = ALG_PUZZLES.find((p) => p.id === activePuzzle) ?? ALG_PUZZLES[0];
 
   const { entries: sheetEntries, isPinned, togglePin, removeEntry, addCustom, updateAlg, importEntries } =
     useAlgSheet();
@@ -349,9 +355,24 @@ export function TrainerPage() {
       {/* =================================================================== */}
       {tab === "drill" && (
         <div className="space-y-5">
+          {/* Puzzle Selector */}
+          <PillTabs<AlgPuzzleId>
+            variant="compact"
+            activeId={activePuzzle}
+            onChange={(pId) => {
+              const first = ALG_SETS.find((s) => s.puzzle === pId);
+              if (first) setParam("set", first.id);
+            }}
+            items={ALG_PUZZLES.map((p) => ({
+              id: p.id,
+              label: p.name,
+              icon: <span className={`cubing-icon ${p.iconClass} text-sm`} aria-hidden="true" />,
+            }))}
+          />
+
           {/* Set Pills */}
           <div className="flex flex-wrap items-center gap-2">
-            {ALG_SETS.map((s) => (
+            {puzzleSets.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -464,12 +485,16 @@ export function TrainerPage() {
                                   onClick={() => toggleCaseId(c.id)}
                                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                                 >
-                                  <div className="h-10 w-10 shrink-0 rounded bg-zinc-950 p-0.5">
-                                    <LastLayerDiagram
-                                      alg={c.algs[0]}
-                                      mode={c.diagramMode}
-                                      className="h-full w-full"
-                                    />
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-zinc-950 p-0.5">
+                                    {c.diagramMode !== "NONE" ? (
+                                      <LastLayerDiagram
+                                        alg={c.algs[0]}
+                                        mode={c.diagramMode}
+                                        className="h-full w-full"
+                                      />
+                                    ) : (
+                                      <span className={`cubing-icon ${puzzleInfo.iconClass} text-lg text-emerald-400`} />
+                                    )}
                                   </div>
                                   <div className="min-w-0 flex-1">
                                     <div className="truncate text-xs font-semibold text-white">{c.name}</div>
@@ -608,26 +633,41 @@ export function TrainerPage() {
                       {show3D ? "Hide 3D" : "3D Preview"}
                     </button>
 
-                    {currentCase?.proCategory && currentCase?.proCaseName && (
-                      <Link
-                        to={`/algs?tab=recon&category=${encodeURIComponent(currentCase.proCategory)}&case=${encodeURIComponent(currentCase.proCaseName)}`}
-                        className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:underline"
-                      >
-                        See how pros solve this
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
-                    )}
+                    <div className="ml-auto flex flex-wrap items-center gap-3">
+                      {currentCase && activeSet !== "sheet" && (
+                        <Link
+                          to={`/algs?tab=standard&set=${encodeURIComponent(activeSet)}&case=${encodeURIComponent(currentCase.id)}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:underline"
+                        >
+                          All algs for this case ({currentCase.algs.length})
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
+                      {currentCase?.proCategory && currentCase?.proCaseName && (
+                        <Link
+                          to={`/algs?tab=recon&category=${encodeURIComponent(currentCase.proCategory)}&case=${encodeURIComponent(currentCase.proCaseName)}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:underline"
+                        >
+                          Pro recon usage
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
 
                   {showHint && currentCase && (
                     <div className="mt-3 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-                          <LastLayerDiagram
-                            alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
-                            mode={currentCase.diagramMode}
-                            className="h-full w-full"
-                          />
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+                          {currentCase.diagramMode !== "NONE" ? (
+                            <LastLayerDiagram
+                              alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
+                              mode={currentCase.diagramMode}
+                              className="h-full w-full"
+                            />
+                          ) : (
+                            <span className={`cubing-icon ${puzzleInfo.iconClass} text-3xl text-emerald-400`} />
+                          )}
                         </div>
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
@@ -668,6 +708,7 @@ export function TrainerPage() {
                     <div className="mt-3 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
                       <TwistyCube
                         key={`${currentCase.id}-${activeAlgIdx}-${currentSetup}`}
+                        puzzle={activeSetMeta?.puzzle ?? "3x3x3"}
                         alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
                         setupAnchor="end"
                         tempoScale={1.3}
@@ -1255,12 +1296,16 @@ function MyAlgSheetTab({
                 key={entry.id}
                 className="flex gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4"
               >
-                <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  <LastLayerDiagram
-                    alg={entry.alg}
-                    mode={entry.diagramMode}
-                    className="h-full w-full"
-                  />
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  {entry.diagramMode !== "NONE" ? (
+                    <LastLayerDiagram
+                      alg={entry.alg}
+                      mode={entry.diagramMode}
+                      className="h-full w-full"
+                    />
+                  ) : (
+                    <span className="font-mono text-xs font-bold text-emerald-400">{entry.category}</span>
+                  )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">

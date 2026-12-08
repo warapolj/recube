@@ -157,7 +157,7 @@ export function SolveDetailPage() {
               {solve.solve_date && <span className="text-xs text-zinc-500">{solve.solve_date}</span>}
             </div>
             <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-bold text-white sm:text-3xl">
-              <Link to={`/?solver=${encodeURIComponent(solve.solver_name)}`} className="hover:text-emerald-300">
+              <Link to={`/recons?solver=${encodeURIComponent(solve.solver_name)}`} className="hover:text-emerald-300">
                 {solve.solver_name}
               </Link>
               {solve.solver_country && (
@@ -233,14 +233,14 @@ export function SolveDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* 3D Player Card */}
         <section className="flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 lg:col-span-5">
-          <div className="flex-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90">
+          <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90">
             <TwistyCube
               puzzle={puzzle}
               setupAlg={solve.scramble_text || ""}
               alg={displayedAlg}
               tempoScale={1.5}
               jumpToEnd={activeStepIdx !== null}
-              className="h-96 w-full sm:h-[27rem]"
+              className="h-96 w-full flex-1 lg:h-full"
               headerLeft={
                 <>
                   <span>

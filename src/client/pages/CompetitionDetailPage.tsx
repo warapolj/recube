@@ -331,7 +331,7 @@ export function CompetitionDetailPage() {
                         <SolverAvatar name={p.name} avatarUrl={p.avatar_url} size="sm" />
                         <div className="min-w-0 leading-tight">
                           <Link
-                            to={`/?solver=${encodeURIComponent(p.wca_id)}`}
+                            to={`/recons?solver=${encodeURIComponent(p.wca_id)}`}
                             className="block truncate font-medium text-zinc-100 hover:text-emerald-300"
                           >
                             {countryToFlag(p.country_iso2)} {p.name}
