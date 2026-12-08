@@ -96,6 +96,7 @@ export function SolvesPage() {
       setSolverLoading(true);
       const params = new URLSearchParams({ limit: "30", offset: "0" });
       if (solverQuery.trim()) params.set("q", solverQuery.trim());
+      if (country) params.set("country", country);
       fetch(`/api/solves/solvers?${params.toString()}`)
         .then(
           (r) =>
@@ -116,7 +117,7 @@ export function SolvesPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [solverQuery, solverDropdownOpen]);
+  }, [solverQuery, solverDropdownOpen, country]);
 
   const loadMoreSolvers = () => {
     if (solverLoading || !solverHasMore) return;
@@ -126,6 +127,7 @@ export function SolvesPage() {
       offset: String(solverResults.length),
     });
     if (solverQuery.trim()) params.set("q", solverQuery.trim());
+    if (country) params.set("country", country);
     fetch(`/api/solves/solvers?${params.toString()}`)
       .then(
         (r) =>

@@ -12,14 +12,28 @@ export const solvesRoutes = new Hono<AppEnv>();
 
 solvesRoutes.get("/solvers", async (c) => {
   const q = c.req.query("q")?.trim() || "";
+  const country = c.req.query("country")?.trim().toUpperCase() || "";
   const limit = Math.min(50, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = Math.max(0, parseInt(c.req.query("offset") || "0", 10));
-  const whereSql = q ? "WHERE s.solver_name LIKE ? OR s.solver_wca_id LIKE ?" : "";
-  const params = q ? [`%${q}%`, `%${q}%`] : [];
+
+  const whereParts: string[] = [];
+  const params: unknown[] = [];
+  if (q) {
+    whereParts.push("(s.solver_name LIKE ? OR s.solver_wca_id LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`);
+  }
+  if (country) {
+    whereParts.push("UPPER(p.country_iso2) = ?");
+    params.push(country);
+  }
+  const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
 
   const [countRow, rows] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT COUNT(DISTINCT s.solver_name) as total FROM solves s ${whereSql}`
+      `SELECT COUNT(DISTINCT s.solver_name) as total
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${whereSql}`
     )
       .bind(...params)
       .first<{ total: number }>(),
@@ -140,6 +154,9 @@ solvesRoutes.get("/", async (c) => {
     .bind(...params, limit, offset)
     .all<SolveRecord>();
 
+  const solverCountryWhere = country ? "WHERE UPPER(p.country_iso2) = ?" : "";
+  const solverCountryParams = country ? [country] : [];
+
   const [eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] = await Promise.all([
     c.env.DB.prepare("SELECT event, COUNT(*) as count FROM solves GROUP BY event ORDER BY count DESC").all<{
       event: string;
@@ -152,16 +169,19 @@ solvesRoutes.get("/", async (c) => {
       `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
        FROM solves s
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${solverCountryWhere}
        GROUP BY s.solver_name
        ORDER BY count DESC
        LIMIT 40`
-    ).all<{
-      solver_name: string;
-      solver_wca_id: string | null;
-      solver_avatar: string | null;
-      solver_country: string | null;
-      count: number;
-    }>(),
+    )
+      .bind(...solverCountryParams)
+      .all<{
+        solver_name: string;
+        solver_wca_id: string | null;
+        solver_avatar: string | null;
+        solver_country: string | null;
+        count: number;
+      }>(),
     c.env.DB.prepare(
       `SELECT UPPER(p.country_iso2) AS country, COUNT(*) as count
        FROM solves s
@@ -170,7 +190,14 @@ solvesRoutes.get("/", async (c) => {
        GROUP BY UPPER(p.country_iso2)
        ORDER BY count DESC`
     ).all<{ country: string; count: number }>(),
-    c.env.DB.prepare("SELECT COUNT(DISTINCT solver_name) as count FROM solves").first<{ count: number }>(),
+    c.env.DB.prepare(
+      `SELECT COUNT(DISTINCT s.solver_name) as count
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${solverCountryWhere}`
+    )
+      .bind(...solverCountryParams)
+      .first<{ count: number }>(),
   ]);
 
   return c.json({
