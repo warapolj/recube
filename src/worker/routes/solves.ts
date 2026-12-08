@@ -95,42 +95,53 @@ solvesRoutes.get("/", async (c) => {
         .filter(Boolean)
     : [];
 
-  const where: string[] = [];
-  const params: unknown[] = [];
+  const buildFilter = (exclude?: "event" | "country" | "method" | "solver") => {
+    const w: string[] = [];
+    const p: unknown[] = [];
 
-  if (event) {
-    where.push("s.event = ?");
-    params.push(event);
-  }
-  if (solversList.length === 1) {
-    where.push("(s.solver_name LIKE ? OR s.solver_wca_id = ?)");
-    params.push(`%${solversList[0]}%`, solversList[0]);
-  } else if (solversList.length > 1) {
-    const placeholders = solversList.map(() => "?").join(", ");
-    where.push(`s.solver_name IN (${placeholders})`);
-    params.push(...solversList);
-  }
-  if (country) {
-    where.push("UPPER(p.country_iso2) = ?");
-    params.push(country);
-  }
-  if (method) {
-    where.push("LOWER(s.method) = LOWER(?)");
-    params.push(method);
-  }
-  if (competition) {
-    where.push("(s.competition_name LIKE ? OR s.competition_id = ?)");
-    params.push(`%${competition}%`, competition);
-  }
-  if (q) {
-    where.push(
-      "(s.solver_name LIKE ? OR s.competition_name LIKE ? OR sc.scramble_text LIKE ? OR s.reconstruction_raw LIKE ? OR s.reconstructor LIKE ?)"
-    );
-    const like = `%${q}%`;
-    params.push(like, like, like, like, like);
-  }
+    if (event && exclude !== "event") {
+      w.push("s.event = ?");
+      p.push(event);
+    }
+    if (exclude !== "solver") {
+      if (solversList.length === 1) {
+        w.push("(s.solver_name LIKE ? OR s.solver_wca_id = ?)");
+        p.push(`%${solversList[0]}%`, solversList[0]);
+      } else if (solversList.length > 1) {
+        const placeholders = solversList.map(() => "?").join(", ");
+        w.push(`s.solver_name IN (${placeholders})`);
+        p.push(...solversList);
+      }
+    }
+    if (country && exclude !== "country") {
+      w.push("UPPER(p.country_iso2) = ?");
+      p.push(country);
+    }
+    if (method && exclude !== "method") {
+      w.push("LOWER(s.method) = LOWER(?)");
+      p.push(method);
+    }
+    if (competition) {
+      w.push("(s.competition_name LIKE ? OR s.competition_id = ?)");
+      p.push(`%${competition}%`, competition);
+    }
+    if (q) {
+      w.push(
+        "(s.solver_name LIKE ? OR s.competition_name LIKE ? OR sc.scramble_text LIKE ? OR s.reconstruction_raw LIKE ? OR s.reconstructor LIKE ?)"
+      );
+      const like = `%${q}%`;
+      p.push(like, like, like, like, like);
+    }
 
-  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+    return {
+      whereSql: w.length > 0 ? `WHERE ${w.join(" AND ")}` : "",
+      params: p,
+    };
+  };
+
+  const mainFilter = buildFilter();
+  const whereSql = mainFilter.whereSql;
+  const params = mainFilter.params;
 
   let orderBy = "s.solve_date DESC, s.id DESC";
   if (sort === "time_asc") orderBy = "CASE WHEN s.is_dnf = 1 OR s.time_centis IS NULL THEN 1 ELSE 0 END, s.time_centis ASC";
@@ -164,42 +175,52 @@ solvesRoutes.get("/", async (c) => {
     .bind(...params, limit, offset)
     .all<SolveRecord>();
 
-  const solverFacetWhereParts: string[] = [];
-  const solverFacetParams: unknown[] = [];
-  if (country) {
-    solverFacetWhereParts.push("UPPER(p.country_iso2) = ?");
-    solverFacetParams.push(country);
-  }
-  if (event) {
-    solverFacetWhereParts.push("s.event = ?");
-    solverFacetParams.push(event);
-  }
-  if (method) {
-    solverFacetWhereParts.push("LOWER(s.method) = LOWER(?)");
-    solverFacetParams.push(method);
-  }
-  const solverCountryWhere =
-    solverFacetWhereParts.length > 0 ? `WHERE ${solverFacetWhereParts.join(" AND ")}` : "";
-  const solverCountryParams = solverFacetParams;
+  const eventsFilter = buildFilter("event");
+  const methodsFilter = buildFilter("method");
+  const solversFilter = buildFilter("solver");
+  const countriesFilter = buildFilter("country");
+
+  const methodWhereSql = methodsFilter.whereSql
+    ? `${methodsFilter.whereSql} AND s.method IS NOT NULL AND s.method != ''`
+    : "WHERE s.method IS NOT NULL AND s.method != ''";
+  const countryWhereSql = countriesFilter.whereSql
+    ? `${countriesFilter.whereSql} AND p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''`
+    : "WHERE p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''";
 
   const [eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] = await Promise.all([
-    c.env.DB.prepare("SELECT event, COUNT(*) as count FROM solves GROUP BY event ORDER BY count DESC").all<{
-      event: string;
-      count: number;
-    }>(),
     c.env.DB.prepare(
-      "SELECT method, COUNT(*) as count FROM solves WHERE method IS NOT NULL AND method != '' GROUP BY method ORDER BY count DESC"
-    ).all<{ method: string; count: number }>(),
+      `SELECT s.event, COUNT(*) as count
+       FROM solves s
+       JOIN scrambles sc ON sc.id = s.scramble_id
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${eventsFilter.whereSql}
+       GROUP BY s.event
+       ORDER BY count DESC`
+    )
+      .bind(...eventsFilter.params)
+      .all<{ event: string; count: number }>(),
+    c.env.DB.prepare(
+      `SELECT s.method, COUNT(*) as count
+       FROM solves s
+       JOIN scrambles sc ON sc.id = s.scramble_id
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${methodWhereSql}
+       GROUP BY s.method
+       ORDER BY count DESC`
+    )
+      .bind(...methodsFilter.params)
+      .all<{ method: string; count: number }>(),
     c.env.DB.prepare(
       `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
        FROM solves s
+       JOIN scrambles sc ON sc.id = s.scramble_id
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${solverCountryWhere}
+       ${solversFilter.whereSql}
        GROUP BY s.solver_name
        ORDER BY count DESC
        LIMIT 40`
     )
-      .bind(...solverCountryParams)
+      .bind(...solversFilter.params)
       .all<{
         solver_name: string;
         solver_wca_id: string | null;
@@ -210,18 +231,22 @@ solvesRoutes.get("/", async (c) => {
     c.env.DB.prepare(
       `SELECT UPPER(p.country_iso2) AS country, COUNT(*) as count
        FROM solves s
+       JOIN scrambles sc ON sc.id = s.scramble_id
        JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       WHERE p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''
+       ${countryWhereSql}
        GROUP BY UPPER(p.country_iso2)
        ORDER BY count DESC`
-    ).all<{ country: string; count: number }>(),
+    )
+      .bind(...countriesFilter.params)
+      .all<{ country: string; count: number }>(),
     c.env.DB.prepare(
       `SELECT COUNT(DISTINCT s.solver_name) as count
        FROM solves s
+       JOIN scrambles sc ON sc.id = s.scramble_id
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${solverCountryWhere}`
+       ${solversFilter.whereSql}`
     )
-      .bind(...solverCountryParams)
+      .bind(...solversFilter.params)
       .first<{ count: number }>(),
   ]);
 
