@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Box, GitCompareArrows, Layers, Menu, Plus, X } from "lucide-react";
+import { Box, GitCompareArrows, Layers, Menu, Plus, Trophy, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/", label: "Solves", icon: Box },
+  { to: "/competitions", label: "Competitions", icon: Trophy },
   { to: "/scrambles", label: "Scrambles", icon: GitCompareArrows },
   { to: "/algs", label: "Algorithms", icon: Layers },
 ];
@@ -14,6 +15,9 @@ export function Navbar() {
 
   const isActive = (to: string) => {
     if (to === "/") return location.pathname === "/" || location.pathname.startsWith("/solve/");
+    if (to === "/competitions") {
+      return location.pathname.startsWith("/competitions") || location.pathname.startsWith("/competition/");
+    }
     return location.pathname.startsWith(to);
   };
 

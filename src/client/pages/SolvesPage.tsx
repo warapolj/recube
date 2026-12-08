@@ -462,10 +462,15 @@ export function SolvesPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
-                    <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                    <Link
+                      to={`/competition/${encodeURIComponent(
+                        solve.competition_id || solve.competition_name || "Unofficial"
+                      )}`}
+                      className="inline-flex min-w-0 items-center gap-1 truncate hover:text-emerald-300"
+                    >
                       <Trophy className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                      <span className="truncate">{solve.competition_name || "Unofficial"}</span>
-                    </span>
+                      <span className="truncate">{solve.competition_name || "Unofficial / Practice"}</span>
+                    </Link>
                     {solve.solve_date && (
                       <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-zinc-500">
                         <Calendar className="h-3 w-3" />
@@ -557,7 +562,14 @@ export function SolvesPage() {
                         </td>
                         <td className="px-4 py-3 text-zinc-400">{solve.method || "—"}</td>
                         <td className="max-w-[220px] truncate px-4 py-3 text-zinc-300">
-                          {solve.competition_name || "—"}
+                          <Link
+                            to={`/competition/${encodeURIComponent(
+                              solve.competition_id || solve.competition_name || "Unofficial"
+                            )}`}
+                            className="hover:text-emerald-300 hover:underline"
+                          >
+                            {solve.competition_name || "Unofficial / Practice"}
+                          </Link>
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-zinc-300">
                           {solve.stm ?? "—"} <span className="text-zinc-500">/</span>{" "}

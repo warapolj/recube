@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { solvesRoutes } from "./routes/solves";
 import { scramblesRoutes } from "./routes/scrambles";
 import { algsRoutes } from "./routes/algs";
+import { competitionsRoutes } from "./routes/competitions";
 import { wcaRoutes } from "./routes/wca";
 
 export type AppEnv = {
@@ -36,6 +37,7 @@ app.get("/api/health", async (c) => {
 app.route("/api/solves", solvesRoutes);
 app.route("/api/scrambles", scramblesRoutes);
 app.route("/api/algs", algsRoutes);
+app.route("/api/competitions", competitionsRoutes);
 app.route("/api/wca", wcaRoutes);
 
 app.onError((err, c) => {

@@ -6,6 +6,8 @@ import { NewReconPage } from "./pages/NewReconPage";
 import { ScramblesPage } from "./pages/ScramblesPage";
 import { ScrambleDetailPage } from "./pages/ScrambleDetailPage";
 import { AlgsPage } from "./pages/AlgsPage";
+import { CompetitionsPage } from "./pages/CompetitionsPage";
+import { CompetitionDetailPage } from "./pages/CompetitionDetailPage";
 
 export function App() {
   return (
@@ -20,6 +22,8 @@ export function App() {
             <Route path="/scrambles" element={<ScramblesPage />} />
             <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
             <Route path="/algs" element={<AlgsPage />} />
+            <Route path="/competitions" element={<CompetitionsPage />} />
+            <Route path="/competition/:key" element={<CompetitionDetailPage />} />
           </Routes>
         </main>
         <footer className="border-t border-zinc-900 py-6 text-center text-xs text-zinc-500">

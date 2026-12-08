@@ -174,21 +174,28 @@ export function SolveDetailPage() {
               )}
               <span className="font-mono text-emerald-400">{solve.time_display}</span>
             </h1>
-            <p className="text-sm text-zinc-400">
-              {solve.competition_id ? (
+            <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-zinc-400">
+              <Link
+                to={`/competition/${encodeURIComponent(
+                  solve.competition_id || solve.competition_name || "Unofficial"
+                )}`}
+                className="text-zinc-300 underline decoration-zinc-700 hover:text-emerald-300"
+              >
+                {solve.competition_name || "Unofficial / Practice"}
+              </Link>
+              {solve.competition_id && (
                 <a
                   href={`https://www.worldcubeassociation.org/competitions/${solve.competition_id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-zinc-300 underline decoration-zinc-700 hover:text-emerald-300"
+                  title="Open on WCA"
+                  className="inline-flex items-center text-sky-400 hover:text-sky-300"
                 >
-                  {solve.competition_name || solve.competition_id}
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-              ) : (
-                solve.competition_name || "Unofficial / Practice"
               )}
               {solve.reconstructor && (
-                <span className="text-zinc-500"> · Reconstructed by {solve.reconstructor}</span>
+                <span className="text-zinc-500">· Reconstructed by {solve.reconstructor}</span>
               )}
             </p>
             </div>
