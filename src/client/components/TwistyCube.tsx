@@ -16,6 +16,7 @@ import * as THREE from "three";
 import { ModernSelect } from "./ModernSelect";
 import { ModernCube3D, type ModernCube3DHandle } from "./ModernCube3D";
 import { ModernCube2D } from "./ModernCube2D";
+import { puzzleToCubeSize } from "../../shared/cubing/moveParserNxN";
 
 interface TwistyPlayerInstance extends HTMLElement {
   puzzle: string;
@@ -210,8 +211,9 @@ export function TwistyCube({
   const [atEnd, setAtEnd] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const useModern3D = puzzle === "3x3x3" && vizMode === "3D" && isWebGLSupported();
-  const useModern2D = puzzle === "3x3x3" && vizMode === "2D";
+  const cubeSize = puzzleToCubeSize(puzzle);
+  const useModern3D = cubeSize !== null && vizMode === "3D" && isWebGLSupported();
+  const useModern2D = cubeSize !== null && vizMode === "2D";
   const useModernPlayer = useModern3D || useModern2D;
 
   useEffect(() => {
@@ -485,11 +487,12 @@ export function TwistyCube({
 
       {/* 3D / 2D Stage with subtle ambient studio vignette */}
       <div className="relative min-h-[210px] flex-1 w-full overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.09),transparent_68%)]">
-        {useModernPlayer ? (
-          <div key={useModern3D ? "modern-3d-stage" : "modern-2d-stage"} className="absolute inset-0">
+        {useModernPlayer && cubeSize !== null ? (
+          <div key={useModern3D ? `modern-3d-${cubeSize}` : `modern-2d-${cubeSize}`} className="absolute inset-0">
             {useModern3D ? (
               <ModernCube3D
                 ref={modernRef}
+                size={cubeSize}
                 setupAlg={setupAlg}
                 alg={alg}
                 setupAnchor={setupAnchor}
@@ -500,6 +503,7 @@ export function TwistyCube({
             ) : (
               <ModernCube2D
                 ref={modernRef}
+                size={cubeSize}
                 setupAlg={setupAlg}
                 alg={alg}
                 setupAnchor={setupAnchor}

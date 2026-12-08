@@ -1,8 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Cube3x3, invertAlg, tokenizeMoves } from "../../shared/cubing/cube3x3";
+import {
+  invertMovesNxN,
+  parseMovesNxN,
+  simulateNxNStickers,
+} from "../../shared/cubing/moveParserNxN";
 import type { ModernCube3DHandle } from "./ModernCube3D";
 
 export interface ModernCube2DProps {
+  /** Cube order N for an NxNxN puzzle (2..7, default 3) */
+  size?: number;
   setupAlg?: string;
   alg?: string;
   setupAnchor?: "start" | "end";
@@ -18,7 +24,7 @@ export interface ModernCube2DProps {
 }
 
 // Identical rich matte-satin speedcube palette as ModernCube3D
-// Cube3x3 face order: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
+// Face order: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
 const STICKER_HEX: Record<number, string> = {
   0: "#f1f5f9", // U: Crisp Pure White
   1: "#d91c1c", // R: Saturated Crimson Red
@@ -28,7 +34,7 @@ const STICKER_HEX: Record<number, string> = {
   5: "#0052e0", // B: Deep Cobalt Blue
 };
 
-// Standard unfolded 3x3 net positions (grid col, grid row)
+// Standard unfolded NxN net positions (grid col, grid row)
 const NET_FACES: Array<{ faceIdx: number; label: string; col: number; row: number }> = [
   { faceIdx: 0, label: "U", col: 1, row: 0 },
   { faceIdx: 4, label: "L", col: 0, row: 1 },
@@ -38,16 +44,15 @@ const NET_FACES: Array<{ faceIdx: number; label: string; col: number; row: numbe
   { faceIdx: 3, label: "D", col: 1, row: 2 },
 ];
 
-const TILE = 28;
-const GAP = 4;
+const FACE_SIZE = 104;
 const PAD = 6;
-const FACE_SIZE = TILE * 3 + GAP * 2 + PAD * 2; // 104
 const FACE_GAP = 10;
 const SVG_W = FACE_SIZE * 4 + FACE_GAP * 3 + 24; // 470
 const SVG_H = FACE_SIZE * 3 + FACE_GAP * 2 + 24; // 356
 
 export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(function ModernCube2D(
   {
+    size = 3,
     setupAlg = "",
     alg = "",
     setupAnchor = "start",
@@ -57,43 +62,43 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
   },
   ref,
 ) {
+  const n = Math.max(2, Math.min(7, Math.floor(size)));
   const onTimelineChangeRef = useRef(onTimelineChange);
   onTimelineChangeRef.current = onTimelineChange;
 
   const tempoScaleRef = useRef(tempoScale);
   tempoScaleRef.current = tempoScale;
 
-  const { baseStickers, algTokens } = useMemo(() => {
-    const cube = new Cube3x3();
-    if (setupAlg.trim()) {
-      cube.applyAlg(setupAlg);
-    }
-    const tokens = tokenizeMoves(alg);
-    if (setupAnchor === "end" && tokens.length > 0) {
-      cube.applyAlg(invertAlg(alg));
+  const { setupMoves, algMoves } = useMemo(() => {
+    const parsedSetup = parseMovesNxN(setupAlg, n);
+    const parsedAlg = parseMovesNxN(alg, n);
+    if (setupAnchor === "end") {
+      return {
+        setupMoves: [...parsedSetup, ...invertMovesNxN(parsedAlg)],
+        algMoves: parsedAlg,
+      };
     }
     return {
-      baseStickers: cube.stickers,
-      algTokens: tokens,
+      setupMoves: parsedSetup,
+      algMoves: parsedAlg,
     };
-  }, [setupAlg, alg, setupAnchor]);
+  }, [setupAlg, alg, setupAnchor, n]);
 
-  const algTokensRef = useRef(algTokens);
-  algTokensRef.current = algTokens;
+  const algMovesRef = useRef(algMoves);
+  algMovesRef.current = algMoves;
 
-  const [stepIdx, setStepIdx] = useState<number>(() => (jumpToEnd ? algTokens.length : 0));
+  const [stepIdx, setStepIdx] = useState<number>(() => (jumpToEnd ? algMoves.length : 0));
   const [zoom, setZoom] = useState<number>(1);
 
   const stateRef = useRef({
-    progress: jumpToEnd ? algTokens.length : 0,
+    progress: jumpToEnd ? algMoves.length : 0,
     playing: false,
     playDir: 1 as 1 | -1,
-    stopAtBoundary: null as number | null,
   });
 
   const emitTimeline = () => {
     const st = stateRef.current;
-    const dur = algTokensRef.current.length;
+    const dur = algMovesRef.current.length;
     onTimelineChangeRef.current?.({
       playing: st.playing,
       atStart: st.progress <= 0.0001,
@@ -106,49 +111,44 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
   useEffect(() => {
     const st = stateRef.current;
     st.playing = false;
-    st.stopAtBoundary = null;
-    st.progress = jumpToEnd ? algTokens.length : 0;
-    setStepIdx(jumpToEnd ? algTokens.length : 0);
+    st.progress = jumpToEnd ? algMoves.length : 0;
+    setStepIdx(jumpToEnd ? algMoves.length : 0);
     emitTimeline();
-  }, [baseStickers, algTokens, jumpToEnd]);
+  }, [setupMoves, algMoves, jumpToEnd, n]);
 
   useImperativeHandle(
     ref,
     () => ({
       play() {
         const st = stateRef.current;
-        const dur = algTokensRef.current.length;
+        const dur = algMovesRef.current.length;
         if (dur === 0) return;
         if (st.progress >= dur - 0.0001) {
           st.progress = 0;
           setStepIdx(0);
         }
         st.playDir = 1;
-        st.stopAtBoundary = null;
         st.playing = true;
         emitTimeline();
       },
       pause() {
         const st = stateRef.current;
         st.playing = false;
-        st.stopAtBoundary = null;
         emitTimeline();
       },
       togglePlay() {
         const st = stateRef.current;
         if (st.playing) {
           st.playing = false;
-          st.stopAtBoundary = null;
           emitTimeline();
         } else {
-          const dur = algTokensRef.current.length;
+          const dur = algMovesRef.current.length;
           if (dur === 0) return;
           if (st.progress >= dur - 0.0001) {
             st.progress = 0;
             setStepIdx(0);
           }
           st.playDir = 1;
-          st.stopAtBoundary = null;
           st.playing = true;
           emitTimeline();
         }
@@ -156,39 +156,35 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
       jumpToStart() {
         const st = stateRef.current;
         st.playing = false;
-        st.stopAtBoundary = null;
         st.progress = 0;
         setStepIdx(0);
         emitTimeline();
       },
       jumpToEnd() {
         const st = stateRef.current;
-        const dur = algTokensRef.current.length;
+        const dur = algMovesRef.current.length;
         st.playing = false;
-        st.stopAtBoundary = null;
         st.progress = dur;
         setStepIdx(dur);
         emitTimeline();
       },
       step(direction: 1 | -1) {
         const st = stateRef.current;
-        const dur = algTokensRef.current.length;
+        const dur = algMovesRef.current.length;
         if (dur === 0) return;
         const next =
           direction === 1
             ? Math.min(dur, Math.floor(st.progress + 0.0001) + 1)
             : Math.max(0, Math.ceil(st.progress - 0.0001) - 1);
         st.playing = false;
-        st.stopAtBoundary = null;
         st.progress = next;
         setStepIdx(next);
         emitTimeline();
       },
       seek(timelineMs: number) {
         const st = stateRef.current;
-        const dur = algTokensRef.current.length;
+        const dur = algMovesRef.current.length;
         st.playing = false;
-        st.stopAtBoundary = null;
         const next = Math.max(0, Math.min(dur, timelineMs / 1000));
         st.progress = next;
         setStepIdx(Math.round(next));
@@ -204,7 +200,6 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
     [],
   );
 
-  // Playback timer loop
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
@@ -217,7 +212,7 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
       lastTs = now;
 
       const st = stateRef.current;
-      const dur = algTokensRef.current.length;
+      const dur = algMovesRef.current.length;
       if (!st.playing || dur === 0) return;
 
       st.progress += dtSec * 2.4 * Math.max(0.25, tempoScaleRef.current) * st.playDir;
@@ -249,19 +244,19 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  // Compute current 54 sticker colors at `stepIdx`
   const stickers = useMemo(() => {
-    const cube = new Cube3x3(baseStickers);
-    const limit = Math.min(stepIdx, algTokens.length);
-    for (let i = 0; i < limit; i++) {
-      cube.applyMove(algTokens[i]);
-    }
-    return cube.stickers;
-  }, [baseStickers, algTokens, stepIdx]);
+    const limit = Math.min(stepIdx, algMoves.length);
+    return simulateNxNStickers(n, [...setupMoves, ...algMoves.slice(0, limit)]);
+  }, [n, setupMoves, algMoves, stepIdx]);
+
+  const gap = n <= 3 ? 4 : n <= 5 ? 3 : 2;
+  const tileSize = (FACE_SIZE - PAD * 2 - gap * (n - 1)) / n;
+  const tileRadius = Math.max(2.5, Math.min(8, tileSize * 0.22));
+  const faceArea = n * n;
 
   return (
     <div
-      data-modern-cube-2d="3x3x3"
+      data-modern-cube-2d={`${n}x${n}x${n}`}
       onWheel={(e) => {
         e.preventDefault();
         setZoom((z) => Math.max(0.65, Math.min(1.65, z - Math.sign(e.deltaY) * 0.1)));
@@ -272,7 +267,7 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
       <svg
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         role="img"
-        aria-label="2D 3x3 cube net"
+        aria-label={`2D ${n}x${n} cube net`}
         style={{ transform: `scale(${zoom})`, transition: "transform 160ms ease-out" }}
         className="max-h-full max-w-full drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
       >
@@ -289,7 +284,6 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
           const fy = 12 + row * (FACE_SIZE + FACE_GAP);
           return (
             <g key={label} transform={`translate(${fx}, ${fy})`}>
-              {/* Dark obsidian magnetic-core face plate */}
               <rect
                 x={0}
                 y={0}
@@ -300,29 +294,29 @@ export const ModernCube2D = forwardRef<ModernCube3DHandle, ModernCube2DProps>(fu
                 stroke="#27272a"
                 strokeWidth={1.25}
               />
-              {Array.from({ length: 9 }).map((_, idx) => {
-                const r = Math.floor(idx / 3);
-                const c = idx % 3;
-                const tx = PAD + c * (TILE + GAP);
-                const ty = PAD + r * (TILE + GAP);
-                const colorIdx = stickers[faceIdx * 9 + idx];
+              {Array.from({ length: faceArea }).map((_, idx) => {
+                const r = Math.floor(idx / n);
+                const c = idx % n;
+                const tx = PAD + c * (tileSize + gap);
+                const ty = PAD + r * (tileSize + gap);
+                const colorIdx = stickers[faceIdx * faceArea + idx];
                 const fill = STICKER_HEX[colorIdx] ?? "#3f3f46";
                 return (
                   <g key={idx}>
                     <rect
                       x={tx}
                       y={ty}
-                      width={TILE}
-                      height={TILE}
-                      rx={6.5}
+                      width={tileSize}
+                      height={tileSize}
+                      rx={tileRadius}
                       fill={fill}
                     />
                     <rect
                       x={tx}
                       y={ty}
-                      width={TILE}
-                      height={TILE}
-                      rx={6.5}
+                      width={tileSize}
+                      height={tileSize}
+                      rx={tileRadius}
                       fill="url(#recube-2d-satin)"
                     />
                   </g>

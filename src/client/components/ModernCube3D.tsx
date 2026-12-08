@@ -3,11 +3,11 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  invertMoves3x3,
-  parseMoves3x3,
+  invertMovesNxN,
+  parseMovesNxN,
   type Axis3D,
-  type ParsedMove3D,
-} from "../../shared/cubing/moveParser3x3";
+  type ParsedMoveNxN,
+} from "../../shared/cubing/moveParserNxN";
 
 export interface ModernCube3DHandle {
   play: () => void;
@@ -22,6 +22,8 @@ export interface ModernCube3DHandle {
 }
 
 export interface ModernCube3DProps {
+  /** Cube order N for an NxNxN puzzle (2..7, default 3) */
+  size?: number;
   setupAlg?: string;
   alg?: string;
   setupAnchor?: "start" | "end";
@@ -36,7 +38,7 @@ export interface ModernCube3DProps {
   }) => void;
 }
 
-// Rich, High-Contrast GAN / MoYu Speedcube Color Palette (vivid under ACES Filmic lighting)
+// Rich, High-Contrast GAN / MoYu Speedcube Color Palette (matte-satin finish)
 const FACE_COLORS = {
   U: 0xf1f5f9, // Crisp Pure White
   D: 0xf5c400, // Rich Speedcube Yellow
@@ -52,10 +54,14 @@ const DEFAULT_ELEVATION = (26 * Math.PI) / 180;
 const DEFAULT_CAMERA_DISTANCE = 9.2;
 const MIN_CAMERA_DISTANCE = 5.2;
 const MAX_CAMERA_DISTANCE = 15.0;
+const NORMALIZED_CUBE_SPAN = 3.0;
 
-function createRoundedTileGeometry(size = 0.85, radius = 0.16, depth = 0.022): THREE.ExtrudeGeometry {
+function createRoundedTileGeometry(unit: number): THREE.ExtrudeGeometry {
+  const size = 0.84 * unit;
+  const radius = 0.16 * unit;
+  const depth = 0.02 * unit;
   const half = size / 2;
-  const r = Math.min(radius, half - 0.01);
+  const r = Math.min(radius, half - 0.005);
   const shape = new THREE.Shape();
   shape.moveTo(-half + r, -half);
   shape.lineTo(half - r, -half);
@@ -70,8 +76,8 @@ function createRoundedTileGeometry(size = 0.85, radius = 0.16, depth = 0.022): T
   const geom = new THREE.ExtrudeGeometry(shape, {
     depth,
     bevelEnabled: true,
-    bevelThickness: 0.026,
-    bevelSize: 0.024,
+    bevelThickness: 0.024 * unit,
+    bevelSize: 0.022 * unit,
     bevelSegments: 3,
     curveSegments: 8,
   });
@@ -91,11 +97,13 @@ const AXIS_VECTORS: Record<Axis3D, THREE.Vector3> = {
 
 interface CubieData {
   mesh: THREE.Group;
+  homeIdx: [number, number, number];
   homePos: THREE.Vector3;
 }
 
 export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(function ModernCube3D(
   {
+    size = 3,
     setupAlg = "",
     alg = "",
     setupAnchor = "start",
@@ -105,6 +113,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
   },
   ref,
 ) {
+  const n = Math.max(2, Math.min(7, Math.floor(size)));
   const hostRef = useRef<HTMLDivElement>(null);
   const onTimelineChangeRef = useRef(onTimelineChange);
   onTimelineChangeRef.current = onTimelineChange;
@@ -113,12 +122,11 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
   tempoScaleRef.current = tempoScale;
 
   const { setupMoves, algMoves } = useMemo(() => {
-    const parsedSetup = parseMoves3x3(setupAlg);
-    const parsedAlg = parseMoves3x3(alg);
+    const parsedSetup = parseMovesNxN(setupAlg, n);
+    const parsedAlg = parseMovesNxN(alg, n);
     if (setupAnchor === "end") {
-      // Cube starts in unsolved state so playing `alg` solves it
       return {
-        setupMoves: [...parsedSetup, ...invertMoves3x3(parsedAlg)],
+        setupMoves: [...parsedSetup, ...invertMovesNxN(parsedAlg)],
         algMoves: parsedAlg,
       };
     }
@@ -126,14 +134,13 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       setupMoves: parsedSetup,
       algMoves: parsedAlg,
     };
-  }, [setupAlg, alg, setupAnchor]);
+  }, [setupAlg, alg, setupAnchor, n]);
 
-  const setupMovesRef = useRef<ParsedMove3D[]>(setupMoves);
-  const algMovesRef = useRef<ParsedMove3D[]>(algMoves);
+  const setupMovesRef = useRef<ParsedMoveNxN[]>(setupMoves);
+  const algMovesRef = useRef<ParsedMoveNxN[]>(algMoves);
   setupMovesRef.current = setupMoves;
   algMovesRef.current = algMoves;
 
-  // Mutable animation & camera state kept outside React renders for 60fps
   const stateRef = useRef({
     progress: jumpToEnd ? algMoves.length : 0,
     playing: false,
@@ -160,7 +167,6 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     });
   };
 
-  // Sync timeline when moves or jumpToEnd change
   useEffect(() => {
     const st = stateRef.current;
     st.playing = false;
@@ -168,7 +174,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     st.progress = jumpToEnd ? algMoves.length : 0;
     st.needsCubeUpdate = true;
     emitTimeline();
-  }, [setupMoves, algMoves, jumpToEnd]);
+  }, [setupMoves, algMoves, jumpToEnd, n]);
 
   useImperativeHandle(
     ref,
@@ -298,7 +304,6 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
 
     const scene = new THREE.Scene();
 
-    // Soft Studio Environment Reflections for UV-Coated Clearcoat
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envRT = pmrem.fromScene(roomEnv, 0.04);
@@ -324,17 +329,20 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
 
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
 
-    // Build Rounded Stickerless 3x3x3 Cubies
+    // Build Normalized Rounded Stickerless NxNxN Cubies (total span = 3.0 world units)
+    const unit = NORMALIZED_CUBE_SPAN / n;
+    const halfOffset = (n - 1) / 2;
+
     const cubeGroup = new THREE.Group();
     scene.add(cubeGroup);
 
-    const bodyGeom = new RoundedBoxGeometry(0.955, 0.955, 0.955, 4, 0.11);
-    const tileGeom = createRoundedTileGeometry(0.84, 0.16, 0.02);
+    const bodyGeom = new RoundedBoxGeometry(0.955 * unit, 0.955 * unit, 0.955 * unit, 4, 0.11 * unit);
+    const tileGeom = createRoundedTileGeometry(unit);
 
     const bodyMat = new THREE.MeshStandardMaterial({
       color: CORE_COLOR,
-      roughness: 0.42,
-      metalness: 0.08,
+      roughness: 0.45,
+      metalness: 0.06,
     });
 
     const makeFaceMaterial = (color: number) =>
@@ -358,46 +366,50 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     };
 
     const cubies: CubieData[] = [];
-    const tileOffset = 0.478;
+    const tileOffset = 0.478 * unit;
 
-    for (let x = -1; x <= 1; x++) {
-      for (let y = -1; y <= 1; y++) {
-        for (let z = -1; z <= 1; z++) {
-          if (x === 0 && y === 0 && z === 0) continue;
+    for (let ix = 0; ix < n; ix++) {
+      for (let iy = 0; iy < n; iy++) {
+        for (let iz = 0; iz < n; iz++) {
+          // Only create outer shell cubies
+          const isOuter =
+            ix === 0 || ix === n - 1 || iy === 0 || iy === n - 1 || iz === 0 || iz === n - 1;
+          if (!isOuter) continue;
+
           const cubie = new THREE.Group();
           const body = new THREE.Mesh(bodyGeom, bodyMat);
           cubie.add(body);
 
-          if (y === 1) {
+          if (iy === n - 1) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.U);
             tile.position.y = tileOffset;
             tile.rotation.x = -Math.PI / 2;
             cubie.add(tile);
           }
-          if (y === -1) {
+          if (iy === 0) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.D);
             tile.position.y = -tileOffset;
             tile.rotation.x = Math.PI / 2;
             cubie.add(tile);
           }
-          if (z === 1) {
+          if (iz === n - 1) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.F);
             tile.position.z = tileOffset;
             cubie.add(tile);
           }
-          if (z === -1) {
+          if (iz === 0) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.B);
             tile.position.z = -tileOffset;
             tile.rotation.y = Math.PI;
             cubie.add(tile);
           }
-          if (x === 1) {
+          if (ix === n - 1) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.R);
             tile.position.x = tileOffset;
             tile.rotation.y = Math.PI / 2;
             cubie.add(tile);
           }
-          if (x === -1) {
+          if (ix === 0) {
             const tile = new THREE.Mesh(tileGeom, faceMaterials.L);
             tile.position.x = -tileOffset;
             tile.rotation.y = -Math.PI / 2;
@@ -407,17 +419,21 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
           cubeGroup.add(cubie);
           cubies.push({
             mesh: cubie,
-            homePos: new THREE.Vector3(x, y, z),
+            homeIdx: [ix, iy, iz],
+            homePos: new THREE.Vector3(
+              (ix - halfOffset) * unit,
+              (iy - halfOffset) * unit,
+              (iz - halfOffset) * unit,
+            ),
           });
         }
       }
     }
 
-    // Reusable math scratch objects (zero per-frame allocations)
     const tmpQuat = new THREE.Quaternion();
     const layerCoords = new Map<CubieData, [number, number, number]>();
 
-    const applyMoveToCubies = (move: ParsedMove3D, fraction: number, snapCoords: boolean) => {
+    const applyMoveToCubies = (move: ParsedMoveNxN, fraction: number, snapCoords: boolean) => {
       const axisVec = AXIS_VECTORS[move.axis];
       const angle = move.angle * fraction;
       tmpQuat.setFromAxisAngle(axisVec, angle);
@@ -431,10 +447,14 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
         c.mesh.quaternion.premultiply(tmpQuat);
 
         if (snapCoords) {
-          const nx = Math.round(c.mesh.position.x);
-          const ny = Math.round(c.mesh.position.y);
-          const nz = Math.round(c.mesh.position.z);
-          c.mesh.position.set(nx, ny, nz);
+          const nx = Math.max(0, Math.min(n - 1, Math.round(c.mesh.position.x / unit + halfOffset)));
+          const ny = Math.max(0, Math.min(n - 1, Math.round(c.mesh.position.y / unit + halfOffset)));
+          const nz = Math.max(0, Math.min(n - 1, Math.round(c.mesh.position.z / unit + halfOffset)));
+          c.mesh.position.set(
+            (nx - halfOffset) * unit,
+            (ny - halfOffset) * unit,
+            (nz - halfOffset) * unit,
+          );
           coords[0] = nx;
           coords[1] = ny;
           coords[2] = nz;
@@ -443,19 +463,16 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     };
 
     const updateCubePose = (progress: number) => {
-      // 1. Reset to solved home pose
       for (const c of cubies) {
         c.mesh.position.copy(c.homePos);
         c.mesh.quaternion.identity();
-        layerCoords.set(c, [c.homePos.x, c.homePos.y, c.homePos.z]);
+        layerCoords.set(c, [c.homeIdx[0], c.homeIdx[1], c.homeIdx[2]]);
       }
 
-      // 2. Apply setup moves
       for (const mv of setupMovesRef.current) {
         applyMoveToCubies(mv, 1, true);
       }
 
-      // 3. Apply completed alg moves
       const moves = algMovesRef.current;
       const clamped = Math.max(0, Math.min(moves.length, progress));
       const fullCount = Math.floor(clamped);
@@ -463,14 +480,12 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
         applyMoveToCubies(moves[i], 1, true);
       }
 
-      // 4. Apply in-flight move with smooth cubic easing
       const frac = clamped - fullCount;
       if (frac > 0.0001 && fullCount < moves.length) {
         applyMoveToCubies(moves[fullCount], easeInOutCubic(frac), false);
       }
     };
 
-    // ResizeObserver for crisp HiDPI sizing
     const syncSize = () => {
       const w = Math.max(1, host.clientWidth);
       const h = Math.max(1, host.clientHeight);
@@ -559,7 +574,6 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("dblclick", onDoubleClick);
 
-    // Animation loop
     let rafId = 0;
     let lastTs = performance.now();
     let lastEmitTs = 0;
@@ -574,14 +588,12 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       const st = stateRef.current;
       const moves = algMovesRef.current;
 
-      // Advance playback
       if (st.playing && moves.length > 0) {
         const curIdx = Math.min(
           moves.length - 1,
           Math.max(0, Math.floor(st.progress - (st.playDir < 0 ? 0.0001 : 0))),
         );
         const moveTurns = moves[curIdx]?.turns ?? 1;
-        // ~2.6 moves/sec at 1.0x for 90° turns, slightly more time for 180° turns
         const baseMovesPerSec = moveTurns === 2 ? 2.0 : 2.6;
         const delta = dtSec * baseMovesPerSec * Math.max(0.25, tempoScaleRef.current) * st.playDir;
         st.progress += delta;
@@ -619,7 +631,6 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
         st.needsCubeUpdate = false;
       }
 
-      // Smooth damped camera orbit & zoom
       const damp = 1 - Math.exp(-14 * dtSec);
       st.azimuth += (st.targetAzimuth - st.azimuth) * damp;
       st.elevation += (st.targetElevation - st.elevation) * damp;
@@ -658,7 +669,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       renderer.dispose();
       host.innerHTML = "";
     };
-  }, []);
+  }, [n]);
 
-  return <div ref={hostRef} className="h-full w-full" data-modern-cube="3x3x3" />;
+  return <div ref={hostRef} className="h-full w-full" data-modern-cube={`${n}x${n}x${n}`} />;
 });
