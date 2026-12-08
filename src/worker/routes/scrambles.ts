@@ -36,8 +36,7 @@ scramblesRoutes.get("/", async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT
        sc.*,
-       COUNT(s.id) AS solve_count,
-       GROUP_CONCAT(DISTINCT s.solver_name) AS solver_names
+       COUNT(s.id) AS solve_count
      FROM scrambles sc
      LEFT JOIN solves s ON s.scramble_id = sc.id
      ${whereSql}
@@ -47,10 +46,51 @@ scramblesRoutes.get("/", async (c) => {
      LIMIT ? OFFSET ?`
   )
     .bind(...params, limit, offset)
-    .all<ScrambleRecord & { solver_names: string | null }>();
+    .all<ScrambleRecord>();
+
+  const scrambleIds = rows.results.map((r) => r.id);
+  const solversByScramble = new Map<
+    number,
+    Array<{ solver_name: string; solver_avatar: string | null; solver_country: string | null }>
+  >();
+
+  if (scrambleIds.length > 0) {
+    const placeholders = scrambleIds.map(() => "?").join(", ");
+    const solverRows = await c.env.DB.prepare(
+      `SELECT DISTINCT s.scramble_id, s.solver_name, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       WHERE s.scramble_id IN (${placeholders})
+       ORDER BY s.time_centis ASC`
+    )
+      .bind(...scrambleIds)
+      .all<{
+        scramble_id: number;
+        solver_name: string;
+        solver_avatar: string | null;
+        solver_country: string | null;
+      }>();
+
+    for (const sr of solverRows.results) {
+      const list = solversByScramble.get(sr.scramble_id) ?? [];
+      if (!list.some((x) => x.solver_name === sr.solver_name)) {
+        list.push({
+          solver_name: sr.solver_name,
+          solver_avatar: sr.solver_avatar,
+          solver_country: sr.solver_country,
+        });
+      }
+      solversByScramble.set(sr.scramble_id, list);
+    }
+  }
+
+  const items = rows.results.map((r) => ({
+    ...r,
+    solvers: solversByScramble.get(r.id) ?? [],
+  }));
 
   return c.json({
-    items: rows.results,
+    items,
     page,
     limit,
   });

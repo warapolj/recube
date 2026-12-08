@@ -4,9 +4,17 @@ import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react"
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
+import { SolverAvatar } from "../components/SolverAvatar";
+import { countryToFlag } from "../../shared/countries";
 import { SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
-type ScrambleListItem = ScrambleRecord & { solver_names?: string | null };
+type ScrambleListItem = ScrambleRecord & {
+  solvers?: Array<{
+    solver_name: string;
+    solver_avatar: string | null;
+    solver_country: string | null;
+  }>;
+};
 
 export function ScramblesPage() {
   const [items, setItems] = useState<ScrambleListItem[]>([]);
@@ -118,14 +126,18 @@ export function ScramblesPage() {
                   {sc.scramble_text}
                 </p>
 
-                {sc.solver_names && (
+                {sc.solvers && sc.solvers.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
-                    {sc.solver_names.split(",").map((name) => (
+                    {sc.solvers.map((sv) => (
                       <span
-                        key={name}
-                        className="rounded-md bg-zinc-800/70 px-2 py-0.5 text-[11px] text-zinc-300"
+                        key={sv.solver_name}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950/80 py-0.5 pl-1 pr-2 text-[11px] text-zinc-200 ring-1 ring-zinc-800"
                       >
-                        {name}
+                        <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
+                        <span>
+                          {sv.solver_country ? `${countryToFlag(sv.solver_country)} ` : ""}
+                          {sv.solver_name}
+                        </span>
                       </span>
                     ))}
                   </div>
