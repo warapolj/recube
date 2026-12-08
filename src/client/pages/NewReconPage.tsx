@@ -309,12 +309,12 @@ export function NewReconPage() {
                 <p className="flex items-start gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-400">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
                   <span>
-                    ต้องการเพิ่ม reconstruction จาก scramble ของงานแข่งหรือของคนอื่น? กดปุ่ม{" "}
-                    <strong className="text-zinc-200">+ Add Recon</strong> ได้โดยตรงจากหน้า{" "}
+                    Want to add a reconstruction for an existing competition or scramble? Click{" "}
+                    <strong className="text-zinc-200">+ Add Recon</strong> directly from any{" "}
                     <Link to="/competitions" className="text-emerald-400 underline hover:text-emerald-300">
-                      Competitions
+                      Competition
                     </Link>{" "}
-                    หรือจากหน้า Solve ของคนอื่นได้เลยครับ
+                    or Solve page.
                   </span>
                 </p>
               </>

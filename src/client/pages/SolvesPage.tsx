@@ -527,7 +527,15 @@ export function SolvesPage() {
             <p className="mt-1.5 text-xs text-zinc-300">{apiError}</p>
             {apiError.includes("row read limit") && (
               <p className="mt-2 text-xs text-zinc-400">
-                โควต้าอ่านข้อมูลฟรีของ Cloudflare D1 (5M rows/วัน) จะรีเซ็ตอัตโนมัติเวลา 07:00 น. (00:00 UTC) ครับ — เราได้เพิ่ม KV Cache ไว้แล้วเพื่อลดการอ่าน D1 ลงกว่า 95%
+                The daily free database read quota resets automatically at 00:00 UTC. Please try again shortly, or explore the{" "}
+                <Link to="/trainer" className="text-emerald-400 underline">
+                  Algorithm Trainer
+                </Link>{" "}
+                and{" "}
+                <Link to="/learn" className="text-emerald-400 underline">
+                  Tutorial
+                </Link>{" "}
+                which work offline without database queries.
               </p>
             )}
           </div>
