@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { Layers, Search, X } from "lucide-react";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
 import { SolverAvatar } from "../components/SolverAvatar";
+import { CubeLoader } from "../components/CubeLoader";
 
 interface AlgListItem {
   category: string;
@@ -242,7 +243,7 @@ export function AlgsPage() {
 
         <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
           {detailLoading && (
-            <div className="py-12 text-center text-sm text-zinc-500">Loading algorithm variants...</div>
+            <CubeLoader label="Loading algorithm variants..." size="sm" className="py-10" />
           )}
           {!detailLoading &&
             detail?.variants.map((v) => {
@@ -297,7 +298,7 @@ export function AlgsPage() {
 
       {/* Algorithm Cards Grid */}
       {loading ? (
-        <div className="py-12 text-center text-zinc-500">Loading extracted algorithms...</div>
+        <CubeLoader label="Loading extracted algorithms..." />
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-10 text-center text-sm text-zinc-400">
           No extracted algorithms yet. Import solves or add a reconstruction with <code className="text-emerald-300">// OLL</code> and <code className="text-emerald-300">// PLL</code> comments.

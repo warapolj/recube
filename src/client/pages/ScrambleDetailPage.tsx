@@ -5,6 +5,7 @@ import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { countryToFlag } from "../../shared/countries";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, type ScrambleRecord, type SolveRecord } from "../../shared/types";
@@ -29,7 +30,7 @@ export function ScrambleDetailPage() {
       .catch(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <div className="py-16 text-center text-zinc-500">Loading scramble...</div>;
+  if (loading) return <CubeLoader label="Loading scramble..." className="py-24" />;
   if (!data) return <div className="py-16 text-center text-zinc-400">Scramble not found.</div>;
 
   const { scramble, solves } = data;

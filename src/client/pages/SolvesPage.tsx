@@ -17,6 +17,7 @@ import {
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge, EventIcon } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { countryToFlag, countryToName } from "../../shared/countries";
 import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
@@ -465,8 +466,8 @@ export function SolvesPage() {
       {/* Solves Listing: Dedicated Card Grid on Mobile/Tablet (< lg), Semantic Table on Desktop (lg+) */}
       <section className="space-y-4">
         {loading ? (
-          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 py-14 text-center text-sm text-zinc-500">
-            Loading reconstructions...
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30">
+            <CubeLoader label="Loading reconstructions..." />
           </div>
         ) : !data || data.items.length === 0 ? (
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 px-4 py-14 text-center text-sm text-zinc-400">

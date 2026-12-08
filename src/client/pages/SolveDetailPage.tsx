@@ -6,6 +6,7 @@ import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { countryToFlag, countryToName } from "../../shared/countries";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
@@ -71,7 +72,7 @@ export function SolveDetailPage() {
   }, [data]);
 
   if (loading) {
-    return <div className="py-16 text-center text-zinc-500">Loading solve reconstruction...</div>;
+    return <CubeLoader label="Loading solve reconstruction..." className="py-24" />;
   }
 
   if (!data || !parsed) {

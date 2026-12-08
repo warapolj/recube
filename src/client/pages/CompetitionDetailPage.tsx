@@ -16,6 +16,7 @@ import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge, EventIcon } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { countryToFlag, countryToName } from "../../shared/countries";
 import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
@@ -213,7 +214,7 @@ export function CompetitionDetailPage() {
     });
   }, [data?.solves]);
 
-  if (loading) return <div className="py-16 text-center text-zinc-500">Loading competition...</div>;
+  if (loading) return <CubeLoader label="Loading competition & WCA podiums..." className="py-24" />;
   if (!data) return <div className="py-16 text-center text-zinc-400">Competition not found.</div>;
 
   const { competition, events, solves } = data;

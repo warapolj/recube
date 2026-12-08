@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
 type ScrambleListItem = ScrambleRecord & { solver_names?: string | null };
@@ -80,7 +81,7 @@ export function ScramblesPage() {
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-zinc-500">Loading scrambles...</div>
+        <CubeLoader label="Loading scrambles..." />
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-10 text-center text-sm text-zinc-400">
           No scrambles found for this filter.

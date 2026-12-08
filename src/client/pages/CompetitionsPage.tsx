@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { ArrowUpDown, Award, Calendar, MapPin, Search, Trophy, Users } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge } from "../components/EventBadge";
+import { CubeLoader } from "../components/CubeLoader";
 import { countryToFlag, countryToName } from "../../shared/countries";
 
 interface CompetitionItem {
@@ -150,7 +151,7 @@ export function CompetitionsPage() {
 
       {/* Competitions Grid */}
       {loading ? (
-        <div className="py-12 text-center text-zinc-500">Loading competitions...</div>
+        <CubeLoader label="Loading competitions..." />
       ) : !data || data.items.length === 0 ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-10 text-center text-sm text-zinc-400">
           No competitions matched your search.
