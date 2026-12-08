@@ -10,9 +10,30 @@ import type { AlgOccurrenceRecord, SolveRecord } from "../../shared/types";
 
 export const solvesRoutes = new Hono<AppEnv>();
 
+solvesRoutes.get("/solvers", async (c) => {
+  const q = c.req.query("q")?.trim() || "";
+  const whereSql = q ? "WHERE s.solver_name LIKE ? OR s.solver_wca_id LIKE ?" : "";
+  const params = q ? [`%${q}%`, `%${q}%`] : [];
+
+  const rows = await c.env.DB.prepare(
+    `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
+     FROM solves s
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+     ${whereSql}
+     GROUP BY s.solver_name
+     ORDER BY count DESC
+     LIMIT 25`
+  )
+    .bind(...params)
+    .all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>();
+
+  return c.json({ items: rows.results });
+});
+
 solvesRoutes.get("/", async (c) => {
   const event = c.req.query("event")?.trim() || "";
-  const solver = c.req.query("solver")?.trim() || "";
+  const solverParam = c.req.query("solver")?.trim() || "";
+  const solverMode = (c.req.query("solver_mode") || "and").toLowerCase();
   const method = c.req.query("method")?.trim() || "";
   const competition = c.req.query("competition")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
@@ -21,6 +42,13 @@ solvesRoutes.get("/", async (c) => {
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = (page - 1) * limit;
 
+  const solversList = solverParam
+    ? solverParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
   const where: string[] = [];
   const params: unknown[] = [];
 
@@ -28,9 +56,21 @@ solvesRoutes.get("/", async (c) => {
     where.push("s.event = ?");
     params.push(event);
   }
-  if (solver) {
+  if (solversList.length === 1) {
     where.push("(s.solver_name LIKE ? OR s.solver_wca_id = ?)");
-    params.push(`%${solver}%`, solver);
+    params.push(`%${solversList[0]}%`, solversList[0]);
+  } else if (solversList.length > 1) {
+    const placeholders = solversList.map(() => "?").join(", ");
+    if (solverMode === "or") {
+      where.push(`s.solver_name IN (${placeholders})`);
+      params.push(...solversList);
+    } else {
+      // AND mode: solves by these solvers on scrambles solved by ALL selected solvers
+      where.push(
+        `s.solver_name IN (${placeholders}) AND s.scramble_id IN (SELECT scramble_id FROM solves WHERE solver_name IN (${placeholders}) GROUP BY scramble_id HAVING COUNT(DISTINCT solver_name) >= ?)`
+      );
+      params.push(...solversList, ...solversList, solversList.length);
+    }
   }
   if (method) {
     where.push("LOWER(s.method) = LOWER(?)");

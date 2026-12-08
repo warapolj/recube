@@ -1,9 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArrowUpDown, GitCompareArrows, Play, Search, SlidersHorizontal, Sparkles, User } from "lucide-react";
+import {
+  ArrowUpDown,
+  Calendar,
+  GitCompareArrows,
+  Play,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  User,
+  X,
+} from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import type { SolveRecord } from "../../shared/types";
+
+interface SolverFacet {
+  solver_name: string;
+  solver_wca_id: string | null;
+  solver_avatar: string | null;
+  count: number;
+}
 
 interface SolvesResponse {
   items: SolveRecord[];
@@ -13,7 +32,7 @@ interface SolvesResponse {
   facets: {
     events: Array<{ event: string; count: number }>;
     methods: Array<{ method: string; count: number }>;
-    solvers: Array<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>;
+    solvers: SolverFacet[];
   };
 }
 
@@ -23,24 +42,65 @@ export function SolvesPage() {
   const [loading, setLoading] = useState(true);
 
   const event = searchParams.get("event") ?? "";
-  const solver = searchParams.get("solver") ?? "";
+  const solverParam = searchParams.get("solver") ?? "";
+  const solverMode = searchParams.get("solver_mode") ?? "and";
   const method = searchParams.get("method") ?? "";
   const q = searchParams.get("q") ?? "";
   const sort = searchParams.get("sort") ?? "date_desc";
   const page = parseInt(searchParams.get("page") ?? "1", 10);
 
+  const selectedSolvers = solverParam
+    ? solverParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
   const [searchInput, setSearchInput] = useState(q);
+  const [solverQuery, setSolverQuery] = useState("");
+  const [solverDropdownOpen, setSolverDropdownOpen] = useState(false);
+  const [solverResults, setSolverResults] = useState<SolverFacet[]>([]);
+  const solverBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSearchInput(q);
   }, [q]);
+
+  // Close solver picker dropdown on click outside
+  useEffect(() => {
+    if (!solverDropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (solverBoxRef.current && !solverBoxRef.current.contains(e.target as Node)) {
+        setSolverDropdownOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [solverDropdownOpen]);
+
+  // Fetch matching solvers from all 481+ solvers in D1
+  useEffect(() => {
+    if (!solverDropdownOpen) return;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (solverQuery.trim()) params.set("q", solverQuery.trim());
+      fetch(`/api/solves/solvers?${params.toString()}`)
+        .then((r) => r.json() as Promise<{ items: SolverFacet[] }>)
+        .then((res) => setSolverResults(res.items ?? []))
+        .catch(() => {});
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [solverQuery, solverDropdownOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams();
     if (event) params.set("event", event);
-    if (solver) params.set("solver", solver);
+    if (solverParam) {
+      params.set("solver", solverParam);
+      params.set("solver_mode", solverMode);
+    }
     if (method) params.set("method", method);
     if (q) params.set("q", q);
     if (sort) params.set("sort", sort);
@@ -57,7 +117,7 @@ export function SolvesPage() {
       });
 
     return () => controller.abort();
-  }, [event, solver, method, q, sort, page]);
+  }, [event, solverParam, solverMode, method, q, sort, page]);
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -65,6 +125,16 @@ export function SolvesPage() {
     else next.delete(key);
     if (key !== "page") next.delete("page");
     setSearchParams(next);
+  };
+
+  const toggleSolver = (name: string) => {
+    const exists = selectedSolvers.includes(name);
+    const nextList = exists
+      ? selectedSolvers.filter((s) => s !== name)
+      : [...selectedSolvers, name];
+    updateParam("solver", nextList.join(","));
+    setSolverQuery("");
+    setSolverDropdownOpen(false);
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
@@ -87,14 +157,16 @@ export function SolvesPage() {
             </p>
           </div>
           {data && (
-            <div className="flex gap-4 text-sm">
+            <div className="flex gap-3 text-sm">
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-2.5">
                 <div className="text-xs text-zinc-500">Solves</div>
-                <div className="font-mono text-lg font-bold text-emerald-400">{data.total.toLocaleString()}</div>
+                <div className="font-mono text-lg font-bold text-emerald-400">
+                  {data.total.toLocaleString()}
+                </div>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-2.5">
-                <div className="text-xs text-zinc-500">Top Solvers</div>
-                <div className="font-mono text-lg font-bold text-zinc-100">{data.facets.solvers.length}+</div>
+                <div className="text-xs text-zinc-500">Solvers</div>
+                <div className="font-mono text-lg font-bold text-zinc-100">480+</div>
               </div>
             </div>
           )}
@@ -102,9 +174,9 @@ export function SolvesPage() {
       </section>
 
       {/* Filters */}
-      <section className="space-y-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+      <section className="space-y-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4">
         {/* Event pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => updateParam("event", "")}
@@ -133,9 +205,9 @@ export function SolvesPage() {
         </div>
 
         {/* Search + Method + Sort */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           <form
-            className="relative sm:col-span-6"
+            className="relative sm:col-span-2 lg:col-span-6"
             onSubmit={(e) => {
               e.preventDefault();
               updateParam("q", searchInput.trim());
@@ -151,7 +223,7 @@ export function SolvesPage() {
             />
           </form>
 
-          <div className="sm:col-span-3">
+          <div className="lg:col-span-3">
             <ModernSelect
               ariaLabel="Filter by method"
               value={method}
@@ -168,7 +240,7 @@ export function SolvesPage() {
             />
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="lg:col-span-3">
             <ModernSelect
               ariaLabel="Sort solves"
               value={sort}
@@ -184,158 +256,352 @@ export function SolvesPage() {
           </div>
         </div>
 
-        {/* Quick solver filter chips */}
-        {data && data.facets.solvers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="mr-1 inline-flex items-center gap-1 text-xs text-zinc-500">
+        {/* Multi-Solver Filter (Search ANY solver + AND / OR mode + Quick Chips) */}
+        <div className="space-y-2.5 border-t border-zinc-800/70 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400">
               <User className="h-3.5 w-3.5" /> Solvers:
             </span>
-            {solver && (
+
+            {/* Searchable Add Solver Combobox */}
+            <div ref={solverBoxRef} className="relative">
+              <div className="relative flex items-center">
+                <Plus className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-emerald-400" />
+                <input
+                  type="text"
+                  value={solverQuery}
+                  onFocus={() => setSolverDropdownOpen(true)}
+                  onChange={(e) => {
+                    setSolverQuery(e.target.value);
+                    setSolverDropdownOpen(true);
+                  }}
+                  placeholder="Add any solver..."
+                  className="w-44 rounded-lg border border-zinc-800 bg-zinc-950 py-1 pl-7 pr-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:w-56 focus:border-emerald-500 focus:outline-none transition-all"
+                />
+              </div>
+
+              {solverDropdownOpen && (
+                <div className="absolute left-0 z-50 mt-1.5 max-h-64 w-72 overflow-y-auto rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md">
+                  {solverResults.length === 0 ? (
+                    <div className="px-3 py-2.5 text-xs text-zinc-500">No solvers found</div>
+                  ) : (
+                    solverResults.map((s) => {
+                      const isPicked = selectedSolvers.includes(s.solver_name);
+                      return (
+                        <button
+                          key={s.solver_name}
+                          type="button"
+                          onClick={() => toggleSolver(s.solver_name)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                            isPicked
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "text-zinc-200 hover:bg-zinc-800"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
+                            <span className="truncate font-medium">{s.solver_name}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                            {s.count}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Active Selected Solver Chips */}
+            {selectedSolvers.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => toggleSolver(name)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 py-1 pl-2.5 pr-2 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/40 hover:bg-emerald-500/30"
+              >
+                <span>{name}</span>
+                <X className="h-3 w-3" />
+              </button>
+            ))}
+
+            {/* AND / OR mode switcher when 2+ solvers selected */}
+            {selectedSolvers.length >= 2 && (
+              <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => updateParam("solver_mode", "and")}
+                  title="Show scrambles where ALL selected solvers have reconstructions"
+                  className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                    solverMode === "and"
+                      ? "bg-emerald-500 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  AND (Same Scramble)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateParam("solver_mode", "or")}
+                  title="Show solves by ANY of the selected solvers"
+                  className={`rounded-md px-2 py-0.5 font-semibold transition ${
+                    solverMode === "or"
+                      ? "bg-emerald-500 text-zinc-950"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  OR
+                </button>
+              </div>
+            )}
+
+            {selectedSolvers.length > 0 && (
               <button
                 type="button"
                 onClick={() => updateParam("solver", "")}
-                className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/40"
+                className="text-xs text-zinc-500 underline hover:text-zinc-300"
               >
-                {solver} ×
+                Clear
               </button>
             )}
-            {data.facets.solvers.slice(0, 12).map((s) => (
-              <button
-                key={s.solver_name}
-                type="button"
-                onClick={() => updateParam("solver", solver === s.solver_name ? "" : s.solver_name)}
-                className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-2.5 text-xs transition ${
-                  solver === s.solver_name
-                    ? "bg-emerald-500 text-zinc-950 font-medium"
-                    : "bg-zinc-950 text-zinc-300 ring-1 ring-zinc-800 hover:text-white"
-                }`}
-              >
-                <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
-                <span>{s.solver_name}</span>
-              </button>
-            ))}
           </div>
-        )}
+
+          {/* Quick Top Solvers chips */}
+          {data && data.facets.solvers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {data.facets.solvers.slice(0, 10).map((s) => {
+                const isSelected = selectedSolvers.includes(s.solver_name);
+                return (
+                  <button
+                    key={s.solver_name}
+                    type="button"
+                    onClick={() => toggleSolver(s.solver_name)}
+                    className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-2.5 text-xs transition ${
+                      isSelected
+                        ? "bg-emerald-500 font-medium text-zinc-950"
+                        : "bg-zinc-950 text-zinc-300 ring-1 ring-zinc-800 hover:text-white"
+                    }`}
+                  >
+                    <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
+                    <span>{s.solver_name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* Solves Table */}
-      <section className="overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/30">
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Solve reconstructions table"
-          className="recube-table-wrap"
-        >
-          <table className="recube-table text-left text-sm">
-            <thead className="border-b border-zinc-800 bg-zinc-900/90 text-xs uppercase tracking-wider text-zinc-400">
-              <tr>
-                <th className="px-4 py-3 font-medium">Time</th>
-                <th className="px-4 py-3 font-medium">Event</th>
-                <th className="px-4 py-3 font-medium">Solver</th>
-                <th className="px-4 py-3 font-medium">Method</th>
-                <th className="px-4 py-3 font-medium">Competition</th>
-                <th className="px-4 py-3 font-medium">STM / TPS</th>
-                <th className="px-4 py-3 font-medium">Date</th>
-                <th className="px-4 py-3 font-medium">Scramble</th>
-                <th className="px-4 py-3 text-right font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/60">
-              {loading && (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-zinc-500">
-                    Loading reconstructions...
-                  </td>
-                </tr>
-              )}
-              {!loading && data && data.items.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-zinc-500">
-                    No solves matched your filters.{" "}
-                    <Link to="/new" className="text-emerald-400 underline">
-                      Add the first reconstruction
+      {/* Solves Listing: Dedicated Card Grid on Mobile/Tablet (< lg), Semantic Table on Desktop (lg+) */}
+      <section className="space-y-4">
+        {loading ? (
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 py-14 text-center text-sm text-zinc-500">
+            Loading reconstructions...
+          </div>
+        ) : !data || data.items.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 px-4 py-14 text-center text-sm text-zinc-400">
+            No solves matched your filters.
+            {selectedSolvers.length >= 2 && solverMode === "and" && (
+              <span className="mt-2 block text-xs text-zinc-500">
+                No shared scramble found for all selected solvers.{" "}
+                <button
+                  type="button"
+                  onClick={() => updateParam("solver_mode", "or")}
+                  className="text-emerald-400 underline"
+                >
+                  Switch to OR mode
+                </button>{" "}
+                to see solves by any of them.
+              </span>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Mobile & Tablet Card Layout (< lg) */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden">
+              {data.items.map((solve) => (
+                <article
+                  key={solve.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/45 p-4 transition hover:border-zinc-700"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <Link
+                      to={`/solve/${solve.id}`}
+                      className="flex min-w-0 items-center gap-2.5 hover:text-emerald-300"
+                    >
+                      <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
+                      <div className="min-w-0 leading-tight">
+                        <div className="truncate font-semibold text-zinc-100">{solve.solver_name}</div>
+                        {solve.solver_wca_id && (
+                          <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                            {solve.solver_wca_id}
+                          </div>
+                        )}
+                      </div>
                     </Link>
-                    .
-                  </td>
-                </tr>
-              )}
-              {!loading &&
-                data?.items.map((solve) => (
-                  <tr
-                    key={solve.id}
-                    className="group transition hover:bg-zinc-800/40"
-                  >
-                    <td data-label="Time" className="px-4 py-3 font-mono font-bold text-emerald-400">
-                      <Link to={`/solve/${solve.id}`} className="hover:underline">
+
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Link
+                        to={`/solve/${solve.id}`}
+                        className="font-mono text-lg font-bold leading-none text-emerald-400 hover:underline"
+                      >
                         {solve.time_display}
                       </Link>
-                    </td>
-                    <td data-label="Event" className="px-4 py-3">
-                      <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-xs text-zinc-200">
-                        {solve.event}
+                      <div className="flex items-center gap-1">
+                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+                          {solve.event}
+                        </span>
+                        {solve.method && (
+                          <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[11px] text-zinc-400 ring-1 ring-zinc-800">
+                            {solve.method}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
+                    <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                      <Trophy className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                      <span className="truncate">{solve.competition_name || "Unofficial"}</span>
+                    </span>
+                    {solve.solve_date && (
+                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-zinc-500">
+                        <Calendar className="h-3 w-3" />
+                        {solve.solve_date}
                       </span>
-                    </td>
-                    <td data-label="Solver" className="px-4 py-3 font-medium text-zinc-100">
-                      <Link to={`/solve/${solve.id}`} className="inline-flex items-center gap-2.5 hover:text-emerald-300">
-                        <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
-                        <div className="min-w-0 leading-tight">
-                          <div className="truncate font-medium">{solve.solver_name}</div>
-                          {solve.solver_wca_id && (
-                            <div className="mt-0.5 font-mono text-[11px] font-normal text-zinc-500">
-                              {solve.solver_wca_id}
-                            </div>
-                          )}
-                        </div>
-                      </Link>
-                    </td>
-                    <td data-label="Method" className="px-4 py-3 text-zinc-400">
-                      {solve.method || "—"}
-                    </td>
-                    <td data-label="Competition" className="max-w-[220px] truncate px-4 py-3 text-zinc-300">
-                      {solve.competition_name || "—"}
-                    </td>
-                    <td data-label="STM / TPS" className="px-4 py-3 font-mono text-xs text-zinc-300">
-                      {solve.stm ?? "—"} <span className="text-zinc-500">/</span>{" "}
-                      {solve.tps ? `${solve.tps.toFixed(2)}` : "—"}
-                    </td>
-                    <td data-label="Date" className="px-4 py-3 font-mono text-xs text-zinc-400">
-                      {solve.solve_date || "—"}
-                    </td>
-                    <td data-label="Scramble" className="px-4 py-3">
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-800/70 pt-3">
+                    <div className="font-mono text-xs text-zinc-400">
+                      <span className="text-zinc-200">{solve.stm ?? "—"}</span> STM ·{" "}
+                      <span className="text-zinc-200">{solve.tps ? solve.tps.toFixed(2) : "—"}</span> TPS
+                    </div>
+                    <div className="flex items-center gap-2">
                       <Link
                         to={`/scramble/${solve.scramble_id}`}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                           (solve.sibling_count ?? 1) > 1
-                            ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
-                            : "bg-zinc-800/80 text-zinc-400 hover:bg-zinc-700/80 hover:text-zinc-200"
+                            ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                            : "bg-zinc-800/80 text-zinc-300"
                         }`}
                       >
                         <GitCompareArrows className="h-3.5 w-3.5" />
-                        {(solve.sibling_count ?? 1) > 1
-                          ? `${solve.sibling_count} recons`
-                          : "Compare"}
+                        {(solve.sibling_count ?? 1) > 1 ? `${solve.sibling_count}` : "Scramble"}
                       </Link>
-                    </td>
-                    <td data-label="Action" className="px-4 py-3 text-right">
                       <Link
                         to={`/solve/${solve.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500 hover:text-zinc-950"
                       >
                         <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                         Recon
                       </Link>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Semantic Table (lg+) */}
+            <div className="hidden overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/30 lg:block">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Solve reconstructions table"
+                className="overflow-x-auto"
+              >
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead className="border-b border-zinc-800 bg-zinc-900/90 text-xs uppercase tracking-wider text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Time</th>
+                      <th className="px-4 py-3 font-medium">Event</th>
+                      <th className="px-4 py-3 font-medium">Solver</th>
+                      <th className="px-4 py-3 font-medium">Method</th>
+                      <th className="px-4 py-3 font-medium">Competition</th>
+                      <th className="px-4 py-3 font-medium">STM / TPS</th>
+                      <th className="px-4 py-3 font-medium">Date</th>
+                      <th className="px-4 py-3 font-medium">Scramble</th>
+                      <th className="px-4 py-3 text-right font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60">
+                    {data.items.map((solve) => (
+                      <tr key={solve.id} className="group transition hover:bg-zinc-800/40">
+                        <td className="px-4 py-3 font-mono font-bold text-emerald-400">
+                          <Link to={`/solve/${solve.id}`} className="hover:underline">
+                            {solve.time_display}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-xs text-zinc-200">
+                            {solve.event}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 font-medium text-zinc-100">
+                          <Link
+                            to={`/solve/${solve.id}`}
+                            className="inline-flex items-center gap-2.5 hover:text-emerald-300"
+                          >
+                            <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
+                            <div className="min-w-0 leading-tight">
+                              <div className="truncate font-medium">{solve.solver_name}</div>
+                              {solve.solver_wca_id && (
+                                <div className="mt-0.5 font-mono text-[11px] font-normal text-zinc-500">
+                                  {solve.solver_wca_id}
+                                </div>
+                              )}
+                            </div>
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-zinc-400">{solve.method || "—"}</td>
+                        <td className="max-w-[220px] truncate px-4 py-3 text-zinc-300">
+                          {solve.competition_name || "—"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-zinc-300">
+                          {solve.stm ?? "—"} <span className="text-zinc-500">/</span>{" "}
+                          {solve.tps ? `${solve.tps.toFixed(2)}` : "—"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-zinc-400">
+                          {solve.solve_date || "—"}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`/scramble/${solve.scramble_id}`}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                              (solve.sibling_count ?? 1) > 1
+                                ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
+                                : "bg-zinc-800/80 text-zinc-400 hover:bg-zinc-700/80 hover:text-zinc-200"
+                            }`}
+                          >
+                            <GitCompareArrows className="h-3.5 w-3.5" />
+                            {(solve.sibling_count ?? 1) > 1 ? `${solve.sibling_count} recons` : "Compare"}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Link
+                            to={`/solve/${solve.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
+                          >
+                            <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                            Recon
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Pagination */}
         {data && totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-zinc-800 px-4 py-3 text-xs text-zinc-400">
+          <div className="flex items-center justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 px-4 py-3 text-xs text-zinc-400">
             <span>
-              Page {page} of {totalPages} ({data.total} solves)
+              Page {page} of {totalPages} ({data.total.toLocaleString()} solves)
             </span>
             <div className="flex gap-2">
               <button
