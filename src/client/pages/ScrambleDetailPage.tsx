@@ -68,13 +68,13 @@ export function ScrambleDetailPage() {
             {solves.length} reconstruction{solves.length === 1 ? "" : "s"} mapped to this exact scramble.
           </p>
         </div>
-        <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-2 md:col-span-4">
+        <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 md:col-span-4">
           <TwistyCube
             puzzle={puzzle}
-            setupAlg={scramble.scramble_text}
-            alg=""
-            controlPanel="none"
-            className="h-48 w-full"
+            alg={scramble.scramble_text}
+            setupAnchor="start"
+            jumpToEnd
+            className="h-56 w-full"
           />
         </div>
       </section>
