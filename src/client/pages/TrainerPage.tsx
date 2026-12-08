@@ -31,6 +31,7 @@ import {
 import { invertAlg } from "../../shared/cubing/cube3x3";
 import { submitCommunityAlg, useAlgSet } from "../hooks/useAlgSet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
+import { PuzzlePreviewThumb } from "../components/PuzzlePreviewThumb";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
 import { AlgCaseDrawer } from "../components/AlgCaseDrawer";
@@ -62,7 +63,6 @@ export function TrainerPage() {
   const activeSetMeta = activeSet === "sheet" ? null : ALG_SETS.find((s) => s.id === activeSet) ?? null;
   const activePuzzle: AlgPuzzleId = activeSetMeta?.puzzle ?? "3x3x3";
   const puzzleSets = useMemo(() => ALG_SETS.filter((s) => s.puzzle === activePuzzle), [activePuzzle]);
-  const puzzleInfo = ALG_PUZZLES.find((p) => p.id === activePuzzle) ?? ALG_PUZZLES[0];
 
   const { entries: sheetEntries, isPinned, togglePin, removeEntry, addCustom, updateAlg, importEntries } =
     useAlgSheet();
@@ -506,16 +506,13 @@ export function TrainerPage() {
                                   onClick={() => toggleCaseId(c.id)}
                                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                                 >
-                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-zinc-950 p-0.5">
-                                    {c.diagramMode !== "NONE" ? (
-                                      <LastLayerDiagram
-                                        alg={c.algs[0]}
-                                        mode={c.diagramMode}
-                                        className="h-full w-full"
-                                      />
-                                    ) : (
-                                      <span className={`cubing-icon ${puzzleInfo.iconClass} text-lg text-emerald-400`} />
-                                    )}
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-950 p-0.5">
+                                    <PuzzlePreviewThumb
+                                      puzzle={activePuzzle}
+                                      alg={c.algs[0]}
+                                      diagramMode={c.diagramMode}
+                                      className="h-full w-full"
+                                    />
                                   </div>
                                   <div className="min-w-0 flex-1">
                                     <div className="truncate text-xs font-semibold text-white">{c.name}</div>
@@ -680,16 +677,13 @@ export function TrainerPage() {
                   {showHint && currentCase && (
                     <div className="mt-3 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-                          {currentCase.diagramMode !== "NONE" ? (
-                            <LastLayerDiagram
-                              alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
-                              mode={currentCase.diagramMode}
-                              className="h-full w-full"
-                            />
-                          ) : (
-                            <span className={`cubing-icon ${puzzleInfo.iconClass} text-3xl text-emerald-400`} />
-                          )}
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+                          <PuzzlePreviewThumb
+                            puzzle={activePuzzle}
+                            alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
+                            diagramMode={currentCase.diagramMode}
+                            className="h-full w-full"
+                          />
                         </div>
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">

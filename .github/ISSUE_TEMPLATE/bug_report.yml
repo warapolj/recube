@@ -1,0 +1,32 @@
+name: Bug Report
+description: Report a bug, broken algorithm, or UI issue in Recube
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug or unexpected behavior.
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Page URL / Route
+      placeholder: e.g. /algs, /trainer, /solve/123
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click on ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & Device
+      placeholder: e.g. Chrome 131 on macOS / Safari on iOS

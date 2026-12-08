@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { CheckCircle2, Info, Sparkles, Trophy, User, Wand2, X } from "lucide-react";
+import { CheckCircle2, Info, Sparkles, Trophy, User, Video, Wand2, X } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge, EventIcon } from "../components/EventBadge";
@@ -58,6 +58,7 @@ export function NewReconPage() {
   const [method, setMethod] = useState("CFOP");
   const [solveDate, setSolveDate] = useState(new Date().toISOString().slice(0, 10));
   const [reconstructor, setReconstructor] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
   const [reconstructionRaw, setReconstructionRaw] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -70,6 +71,7 @@ export function NewReconPage() {
     setSolverWcaId("");
     setTimeDisplay("");
     setReconstructor("");
+    setVideoUrl("");
     setReconstructionRaw("");
     setSolveDate(new Date().toISOString().slice(0, 10));
 
@@ -240,6 +242,7 @@ export function NewReconPage() {
           competition_id: competitionId || null,
           competition_name: competitionName || null,
           reconstructor: reconstructor || "Community",
+          video_url: videoUrl.trim() || null,
           reconstruction_raw: reconstructionRaw,
         }),
       });
@@ -516,6 +519,19 @@ export function NewReconPage() {
                   className="rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600"
                 />
               </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 flex items-center gap-1 text-xs text-zinc-400">
+                <Video className="h-3 w-3" /> Video URL (YouTube / Replay link, optional)
+              </label>
+              <input
+                type="url"
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+              />
             </div>
           </section>
 

@@ -149,20 +149,29 @@ export function AboutPage() {
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <a
-            href="mailto:warapolj.dev@gmail.com?subject=recube%20Data%20%2F%20Attribution%20Request"
+            href="https://github.com/warapolj/recube/issues/new/choose"
+            target="_blank"
+            rel="noreferrer"
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
           >
-            <Mail className="h-4 w-4" />
-            warapolj.dev@gmail.com
+            <Github className="h-4 w-4" />
+            Send Feedback / Report Bug
           </a>
           <a
-            href="https://github.com/warapolj/recube"
+            href="https://github.com/warapolj/recube/blob/main/CONTRIBUTING.md"
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
           >
-            <Github className="h-4 w-4" />
-            github.com/warapolj/recube
+            <Code2 className="h-4 w-4 text-emerald-400" />
+            Contribute (PR Guide)
+          </a>
+          <a
+            href="mailto:warapolj.dev@gmail.com?subject=Recube%20Data%20%2F%20Attribution%20Request"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+          >
+            <Mail className="h-4 w-4" />
+            warapolj.dev@gmail.com
           </a>
         </div>
       </section>

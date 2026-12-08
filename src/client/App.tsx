@@ -76,6 +76,22 @@ export function App() {
             <Link to="/about" className="text-zinc-400 underline hover:text-emerald-400">
               About &amp; Credits
             </Link>
+            <a
+              href="https://github.com/warapolj/recube/issues/new/choose"
+              target="_blank"
+              rel="noreferrer"
+              className="text-zinc-400 underline hover:text-emerald-400"
+            >
+              Feedback / Issues
+            </a>
+            <a
+              href="https://github.com/warapolj/recube"
+              target="_blank"
+              rel="noreferrer"
+              className="text-zinc-400 underline hover:text-emerald-400"
+            >
+              GitHub / Contribute
+            </a>
             <a href="mailto:warapolj.dev@gmail.com" className="text-zinc-400 underline hover:text-emerald-400">
               Contact
             </a>

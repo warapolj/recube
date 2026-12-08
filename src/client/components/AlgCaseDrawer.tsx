@@ -2,13 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Bookmark, BookmarkCheck, Dumbbell, ExternalLink, X } from "lucide-react";
 import {
-  ALG_PUZZLES,
   type AlgSetMeta,
   type CuratedAlgCase,
   getSetupForCase,
 } from "../../shared/cubing/algSets";
 import { useAlgSheet } from "../hooks/useAlgSheet";
-import { LastLayerDiagram } from "./LastLayerDiagram";
+import { PuzzlePreviewThumb } from "./PuzzlePreviewThumb";
 import { TwistyCube } from "./TwistyCube";
 
 interface AlgCaseDrawerProps {
@@ -44,7 +43,6 @@ export function AlgCaseDrawer({
   }, [algCase]);
 
   const puzzleId = setMeta?.puzzle ?? "3x3x3";
-  const puzzleInfo = ALG_PUZZLES.find((p) => p.id === puzzleId) ?? ALG_PUZZLES[0];
 
   return (
     <dialog
@@ -63,16 +61,13 @@ export function AlgCaseDrawer({
         <>
           <div className="flex items-start justify-between gap-4 border-b border-zinc-800/90 bg-zinc-900/80 p-5">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                {algCase.diagramMode !== "NONE" ? (
-                  <LastLayerDiagram
-                    alg={algCase.algs[selectedAlgIdx] ?? algCase.algs[0]}
-                    mode={algCase.diagramMode}
-                    className="h-full w-full"
-                  />
-                ) : (
-                  <span className={`cubing-icon ${puzzleInfo.iconClass} text-3xl text-emerald-400`} />
-                )}
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                <PuzzlePreviewThumb
+                  puzzle={puzzleId}
+                  alg={algCase.algs[selectedAlgIdx] ?? algCase.algs[0]}
+                  diagramMode={algCase.diagramMode}
+                  className="h-full w-full"
+                />
               </div>
               <div>
                 <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">

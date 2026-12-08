@@ -1,0 +1,17 @@
+name: Feature Request / Feedback
+description: Suggest a new feature, algorithm set, or improvement for Recube
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Feature or Feedback
+      description: Describe what you would like to see added or improved.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why would this help speedcubers?
+      description: Explain the use case or training workflow.

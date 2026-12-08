@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Data Attribution / Removal Request
+    url: mailto:warapolj.dev@gmail.com?subject=Recube%20Data%20Request
+    about: Contact the maintainer directly regarding solve attribution or data updates.

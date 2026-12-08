@@ -22,6 +22,7 @@ import {
 import { useAlgSet } from "../hooks/useAlgSet";
 import { useAlgSheet } from "../hooks/useAlgSheet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
+import { PuzzlePreviewThumb } from "../components/PuzzlePreviewThumb";
 import { TwistyCube } from "../components/TwistyCube";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { CubeLoader } from "../components/CubeLoader";
@@ -190,14 +191,28 @@ function StandardAlgsView({
   const setMeta = ALG_SETS.find((s) => s.id === activeSet)!;
   const activePuzzle: AlgPuzzleId = setMeta.puzzle;
   const puzzleSets = useMemo(() => ALG_SETS.filter((s) => s.puzzle === activePuzzle), [activePuzzle]);
-  const puzzleInfo = ALG_PUZZLES.find((p) => p.id === activePuzzle) ?? ALG_PUZZLES[0];
 
   const { cases, loading } = useAlgSet(activeSet);
+  const { entries: pinnedEntries } = useAlgSheet();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const [q, setQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(STANDARD_PAGE_SIZE);
   const [selectedCase, setSelectedCase] = useState<CuratedAlgCase | null>(null);
+
+  const isCasePinned = (c: CuratedAlgCase) =>
+    pinnedEntries.some(
+      (e) =>
+        e.id === c.id ||
+        e.id.startsWith(`${c.id}-`) ||
+        (e.name.toLowerCase() === c.name.toLowerCase() && c.algs.includes(e.alg)),
+    );
+
+  const pinnedCountInSet = useMemo(
+    () => cases.filter((c) => isCasePinned(c)).length,
+    [cases, pinnedEntries],
+  );
 
   // Auto-open case drawer when navigated with ?case=<caseId>
   useEffect(() => {
@@ -222,6 +237,7 @@ function StandardAlgsView({
   const filteredCases = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return cases.filter((c) => {
+      if (pinnedOnly && !isCasePinned(c)) return false;
       if (groupFilter !== "ALL" && c.group !== groupFilter) return false;
       if (!needle) return true;
       return (
@@ -230,7 +246,7 @@ function StandardAlgsView({
         c.algs.some((a) => a.toLowerCase().includes(needle))
       );
     });
-  }, [cases, groupFilter, q]);
+  }, [cases, groupFilter, pinnedOnly, pinnedEntries, q]);
 
   const displayedCases = filteredCases.slice(0, visibleCount);
 
@@ -288,7 +304,22 @@ function StandardAlgsView({
           <p className="mt-0.5 text-xs text-zinc-400">{setMeta.description}</p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setPinnedOnly((v) => !v);
+              setVisibleCount(STANDARD_PAGE_SIZE);
+            }}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              pinnedOnly
+                ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
+                : "border-zinc-800 bg-zinc-950/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
+            }`}
+          >
+            <BookmarkCheck className="h-3.5 w-3.5" />
+            My Pinned ({pinnedCountInSet})
+          </button>
           {groups.length > 1 && (
             <ModernSelect
               value={groupFilter}
@@ -342,43 +373,50 @@ function StandardAlgsView({
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {displayedCases.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedCase(c)}
-                className="flex gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 text-left transition hover:border-zinc-700 hover:bg-zinc-900/70"
-              >
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  {c.diagramMode !== "NONE" ? (
-                    <LastLayerDiagram
+            {displayedCases.map((c) => {
+              const pinned = isCasePinned(c);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCase(c)}
+                  className={`flex gap-3.5 rounded-2xl border p-3.5 text-left transition ${
+                    pinned
+                      ? "border-amber-500/35 bg-zinc-900/50 hover:border-amber-500/60"
+                      : "border-zinc-800/80 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/70"
+                  }`}
+                >
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                    <PuzzlePreviewThumb
+                      puzzle={activePuzzle}
                       alg={c.algs[0]}
-                      mode={c.diagramMode}
+                      diagramMode={c.diagramMode}
                       className="h-full w-full"
                     />
-                  ) : (
-                    <span className={`cubing-icon ${puzzleInfo.iconClass} text-2xl text-emerald-400/90`} />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-white">{c.name}</span>
-                    <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                      {c.group}
-                    </span>
                   </div>
-                  <code className="block truncate font-mono text-xs text-emerald-400">{c.algs[0]}</code>
-                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                    <span>
-                      {c.algs.length} alg{c.algs.length === 1 ? "" : "s"}
-                    </span>
-                    {c.proCategory && c.proCaseName && (
-                      <span className="text-emerald-400/80">Pro recon linked</span>
-                    )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 font-semibold text-white">
+                        <span className="truncate">{c.name}</span>
+                        {pinned && <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-amber-400" />}
+                      </span>
+                      <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                        {c.group}
+                      </span>
+                    </div>
+                    <code className="block truncate font-mono text-xs text-emerald-400">{c.algs[0]}</code>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                      <span>
+                        {c.algs.length} alg{c.algs.length === 1 ? "" : "s"}
+                      </span>
+                      {c.proCategory && c.proCaseName && (
+                        <span className="text-emerald-400/80">Pro recon linked</span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
 
           {visibleCount < filteredCases.length && (
@@ -411,6 +449,7 @@ function ReconAlgsView() {
   const [items, setItems] = useState<AlgListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const [detail, setDetail] = useState<AlgCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeVariantAlg, setActiveVariantAlg] = useState<string>("");
@@ -421,7 +460,19 @@ function ReconAlgsView() {
   } | null>(null);
   const [solverModalQ, setSolverModalQ] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { isPinned, togglePin } = useAlgSheet();
+  const { entries: pinnedEntries, isPinned, togglePin } = useAlgSheet();
+
+  const isReconCasePinned = (item: AlgListItem) =>
+    pinnedEntries.some(
+      (e) =>
+        (e.proCategory === item.category && e.proCaseName === item.case_name) ||
+        e.name.toLowerCase() === item.case_name.toLowerCase(),
+    );
+
+  const visibleItems = useMemo(
+    () => (pinnedOnly ? items.filter((item) => isReconCasePinned(item)) : items),
+    [items, pinnedOnly, pinnedEntries],
+  );
 
   useEffect(() => {
     if (detail?.variants[0]?.normalized_alg) {
@@ -533,7 +584,21 @@ function ReconAlgsView() {
           ]}
         />
 
-        <SearchInput value={q} onChange={setQ} placeholder="Search case, alg, or cuber..." />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            onClick={() => setPinnedOnly((v) => !v)}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              pinnedOnly
+                ? "border-amber-500/60 bg-amber-500/15 text-amber-300"
+                : "border-zinc-800 bg-zinc-950/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
+            }`}
+          >
+            <BookmarkCheck className="h-3.5 w-3.5" />
+            My Pinned
+          </button>
+          <SearchInput value={q} onChange={setQ} placeholder="Search case, alg, or cuber..." />
+        </div>
       </div>
 
       {/* Slide-over Dialog Drawer for Case Detail */}
@@ -795,13 +860,15 @@ function ReconAlgsView() {
       {/* Algorithm Cards Grid */}
       {loading ? (
         <CubeLoader label="Loading extracted algorithms..." />
-      ) : items.length === 0 ? (
+      ) : visibleItems.length === 0 ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-10 text-center text-sm text-zinc-400">
-          No extracted algorithms matched your filter.
+          {pinnedOnly
+            ? "No pinned algorithms match this filter yet."
+            : "No extracted algorithms matched your filter."}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <button
               key={`${item.category}-${item.case_name}`}
               type="button"
