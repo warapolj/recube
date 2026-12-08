@@ -8,6 +8,143 @@ async function getCacheVersion(kv: KVNamespace): Promise<string> {
   return (await kv.get("recube:cache_ver")) || "1";
 }
 
+const VALID_SETS = new Set([
+  "2look-oll",
+  "2look-pll",
+  "oll",
+  "pll",
+  "f2l",
+  "coll",
+  "cmll",
+  "wv",
+  "sv",
+  "ell",
+  "zbls",
+  "zbll",
+  "other",
+]);
+
+function defaultDiagramModeForSet(setId: string): "OLL" | "PLL" | "FULL" | "F2L" {
+  if (setId === "oll" || setId === "2look-oll" || setId === "wv" || setId === "sv") return "OLL";
+  if (setId === "f2l" || setId === "zbls") return "F2L";
+  if (setId === "pll" || setId === "2look-pll") return "PLL";
+  return "FULL";
+}
+
+// Public community-contributed algorithms (stored in D1, visible to everyone)
+algsRoutes.get("/community", async (c) => {
+  const setId = (c.req.query("set") || "").trim().toLowerCase();
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:community_algs:${ver}:${setId || "all"}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(cached);
+  }
+
+  try {
+    const query = setId
+      ? c.env.DB.prepare(
+          `SELECT id, set_id, group_name, case_name, alg, diagram_mode, notes, author, created_at
+           FROM community_algs
+           WHERE set_id = ?
+           ORDER BY id DESC
+           LIMIT 500`,
+        ).bind(setId)
+      : c.env.DB.prepare(
+          `SELECT id, set_id, group_name, case_name, alg, diagram_mode, notes, author, created_at
+           FROM community_algs
+           ORDER BY id DESC
+           LIMIT 500`,
+        );
+
+    const res = await query.all<{
+      id: number;
+      set_id: string;
+      group_name: string;
+      case_name: string;
+      alg: string;
+      diagram_mode: "OLL" | "PLL" | "FULL" | "F2L";
+      notes: string | null;
+      author: string | null;
+      created_at: string;
+    }>();
+
+    const payload = { items: res.results ?? [] };
+    await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(payload);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("no such table")) {
+      return c.json({ items: [] });
+    }
+    return c.json({ error: msg, items: [] }, 500);
+  }
+});
+
+algsRoutes.post("/community", async (c) => {
+  const body = (await c.req.json().catch(() => null)) as {
+    set_id?: string;
+    group_name?: string;
+    case_name?: string;
+    alg?: string;
+    notes?: string;
+    author?: string;
+  } | null;
+
+  if (!body) return c.json({ error: "Invalid JSON body" }, 400);
+
+  const setId = (body.set_id || "").trim().toLowerCase();
+  const caseName = (body.case_name || "").trim();
+  const alg = (body.alg || "").trim().replace(/\s+/g, " ");
+  const groupName = (body.group_name || "Community").trim() || "Community";
+  const notes = (body.notes || "").trim() || null;
+  const author = (body.author || "").trim() || null;
+
+  if (!VALID_SETS.has(setId)) {
+    return c.json({ error: "Invalid algorithm set" }, 400);
+  }
+  if (!caseName || caseName.length > 80) {
+    return c.json({ error: "Case name is required (max 80 chars)" }, 400);
+  }
+  if (!alg || alg.length > 200) {
+    return c.json({ error: "Algorithm is required (max 200 chars)" }, 400);
+  }
+
+  const diagramMode = defaultDiagramModeForSet(setId);
+
+  const inserted = await c.env.DB.prepare(
+    `INSERT INTO community_algs (set_id, group_name, case_name, alg, diagram_mode, notes, author)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(setId, groupName, caseName, alg, diagramMode, notes, author)
+    .run();
+
+  const newId = Number(inserted.meta.last_row_id);
+
+  // Bust KV cache version so everyone sees the new public algorithm immediately
+  const nextVer = String(Date.now());
+  await c.env.CACHE.put("recube:cache_ver", nextVer);
+
+  return c.json(
+    {
+      item: {
+        id: newId,
+        set_id: setId,
+        group_name: groupName,
+        case_name: caseName,
+        alg,
+        diagram_mode: diagramMode,
+        notes,
+        author,
+        created_at: new Date().toISOString(),
+      },
+    },
+    201,
+  );
+});
+
 algsRoutes.get("/", async (c) => {
   const category = c.req.query("category")?.trim().toUpperCase() || "";
   const solver = c.req.query("solver")?.trim() || "";

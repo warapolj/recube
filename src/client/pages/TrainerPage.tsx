@@ -27,7 +27,7 @@ import {
   getSetupForCase,
 } from "../../shared/cubing/algSets";
 import { invertAlg } from "../../shared/cubing/cube3x3";
-import { useAlgSet } from "../hooks/useAlgSet";
+import { submitCommunityAlg, useAlgSet } from "../hooks/useAlgSet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
@@ -1083,28 +1083,44 @@ function MyAlgSheetTab({
   onTrainSheet: () => void;
 }) {
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("PLL");
+  const [category, setCategory] = useState("pll");
   const [alg, setAlg] = useState("");
   const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAlg, setEditAlg] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !alg.trim()) return;
-    const mode = category === "OLL" ? "OLL" : category === "F2L" || category === "ZBLS" ? "F2L" : "PLL";
-    onAddCustom({
-      name: name.trim(),
-      category: category.trim(),
-      alg: alg.trim(),
-      diagramMode: mode,
-      notes: notes.trim() || undefined,
-    });
-    setName("");
-    setAlg("");
-    setNotes("");
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const saved = await submitCommunityAlg({
+        set_id: category.toLowerCase(),
+        case_name: name.trim(),
+        alg: alg.trim(),
+        notes: notes.trim() || undefined,
+      });
+      // Also pin to My Alg Sheet so user can drill it right away
+      onAddCustom({
+        name: saved.case_name,
+        category: saved.set_id.toUpperCase(),
+        alg: saved.alg,
+        diagramMode: saved.diagram_mode,
+        notes: saved.notes ?? undefined,
+      });
+      setName("");
+      setAlg("");
+      setNotes("");
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Failed to save algorithm to database");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExport = () => {
@@ -1183,53 +1199,50 @@ function MyAlgSheetTab({
         </div>
       </div>
 
-      {/* Add Custom Alg Form */}
+      {/* Add Public Algorithm Form (saves to D1 database for everyone + pins to sheet) */}
       <form
         onSubmit={handleAdd}
-        className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:grid-cols-12"
+        className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4"
       >
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Case name (e.g. Jb Perm OH)"
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 sm:col-span-3"
-          required
-        />
-        <ModernSelect
-          value={category}
-          onChange={setCategory}
-          ariaLabel="Algorithm category"
-          className="sm:col-span-2"
-          options={[
-            { value: "PLL", label: "PLL" },
-            { value: "OLL", label: "OLL" },
-            { value: "F2L", label: "F2L" },
-            { value: "COLL", label: "COLL" },
-            { value: "CMLL", label: "CMLL" },
-            { value: "WV", label: "WV" },
-            { value: "SV", label: "SV" },
-            { value: "ELL", label: "ELL" },
-            { value: "ZBLS", label: "ZBLS" },
-            { value: "ZBLL", label: "ZBLL" },
-            { value: "OTHER", label: "Other" },
-          ]}
-        />
-        <input
-          type="text"
-          value={alg}
-          onChange={(e) => setAlg(e.target.value)}
-          placeholder="Algorithm (e.g. R U R' F' R U R' U' R' F R2 U' R')"
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 sm:col-span-5"
-          required
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 sm:col-span-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+          <span>
+            Add a new algorithm — saved <strong className="text-emerald-300">publicly to the database</strong> so everyone can see and practice it (also pinned to your sheet).
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Case name (e.g. Jb Perm)"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 sm:col-span-3"
+            required
+          />
+          <ModernSelect
+            value={category}
+            onChange={setCategory}
+            ariaLabel="Algorithm set"
+            className="sm:col-span-2"
+            options={ALG_SETS.map((s) => ({ value: s.id, label: s.shortName }))}
+          />
+          <input
+            type="text"
+            value={alg}
+            onChange={(e) => setAlg(e.target.value)}
+            placeholder="Algorithm (e.g. R U R' F' R U R' U' R' F R2 U' R')"
+            className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-sm text-zinc-100 sm:col-span-5"
+            required
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50 sm:col-span-2"
+          >
+            <Plus className="h-4 w-4" />
+            {saving ? "Saving..." : "Add Public"}
+          </button>
+        </div>
+        {saveError && <p className="text-xs text-red-400">{saveError}</p>}
       </form>
 
       {/* Saved Entries List */}

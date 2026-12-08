@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Filter,
   Layers,
+  Plus,
   X,
 } from "lucide-react";
 import { ALG_SETS, type AlgSetId, type CuratedAlgCase, getSetupForCase } from "../../shared/cubing/algSets";
@@ -19,6 +20,7 @@ import { TwistyCube } from "../components/TwistyCube";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { CubeLoader } from "../components/CubeLoader";
 import { ModernSelect } from "../components/ModernSelect";
+import { AddAlgorithmModal } from "../components/AddAlgorithmModal";
 import { PageHeader, PillTabs, SearchInput } from "../components/ui";
 
 type AlgsTab = "standard" | "recon";
@@ -62,6 +64,7 @@ const STANDARD_PAGE_SIZE = 60;
 
 export function AlgsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [addModalOpen, setAddModalOpen] = useState(false);
 
   // If URL has ?category= or ?case= without explicit ?tab=standard, default to "recon"
   const rawTab = searchParams.get("tab");
@@ -71,6 +74,11 @@ export function AlgsPage() {
       : searchParams.get("category") || searchParams.get("case")
         ? "recon"
         : "standard";
+
+  const currentSetParam = searchParams.get("set") || "oll";
+  const currentSet: AlgSetId = ALG_SETS.some((s) => s.id === currentSetParam)
+    ? (currentSetParam as AlgSetId)
+    : "oll";
 
   const setTab = (nextTab: AlgsTab) => {
     const next = new URLSearchParams();
@@ -98,14 +106,37 @@ export function AlgsPage() {
         title="Algorithm Library"
         subtitle="Browse complete standard algorithm sets (OLL, PLL, F2L, COLL, CMLL, WV, SV, ELL, ZBLS, ZBLL) or explore real algorithms used by top cubers in competition reconstructions."
         action={
-          <Link
-            to="/trainer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
-          >
-            <Dumbbell className="h-4 w-4" />
-            Practice in Trainer
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-zinc-100 transition hover:bg-zinc-800"
+            >
+              <Plus className="h-4 w-4 text-emerald-400" />
+              Add Algorithm
+            </button>
+            <Link
+              to="/trainer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+            >
+              <Dumbbell className="h-4 w-4" />
+              Practice in Trainer
+            </Link>
+          </div>
         }
+      />
+
+      <AddAlgorithmModal
+        key={`${currentSet}-${addModalOpen}`}
+        open={addModalOpen}
+        defaultSet={currentSet}
+        onClose={() => setAddModalOpen(false)}
+        onCreated={(created) => {
+          const next = new URLSearchParams();
+          next.set("tab", "standard");
+          next.set("set", created.set_id);
+          setSearchParams(next, { replace: true });
+        }}
       />
 
       <div className="border-b border-zinc-800 pb-3">
