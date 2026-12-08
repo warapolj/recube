@@ -20,7 +20,7 @@ vi.mock("cubing/twisty", async () => {
     colorSchemeSet: string | null = null;
     experimentalModel = {
       twistySceneModel: {
-        colorScheme: {
+        colorSchemeRequest: {
           set: (scheme: string) => {
             this.colorSchemeSet = scheme;
           },

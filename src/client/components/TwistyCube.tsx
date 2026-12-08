@@ -16,8 +16,8 @@ interface TwistyPlayerInstance extends HTMLElement {
   pause?: () => void;
   experimentalModel?: {
     twistySceneModel?: {
-      colorScheme?: {
-        set: (scheme: "light" | "dark") => void;
+      colorSchemeRequest?: {
+        set: (scheme: "auto" | "light" | "dark") => void;
       };
     };
   };
@@ -121,10 +121,14 @@ export function TwistyCube({
 
         el.style.width = "100%";
         el.style.height = "100%";
-        el.experimentalModel?.twistySceneModel?.colorScheme?.set("dark");
         containerRef.current.innerHTML = "";
         containerRef.current.appendChild(el);
         playerRef.current = el;
+        try {
+          el.experimentalModel?.twistySceneModel?.colorSchemeRequest?.set("dark");
+        } catch {
+          // ignore if cubing internals change
+        }
       } else {
         el.puzzle = puzzle;
         el.visualization = vizMode;
