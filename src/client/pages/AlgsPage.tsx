@@ -122,20 +122,20 @@ export function AlgsPage() {
     const next = new URLSearchParams(searchParams);
     next.set("category", cat);
     next.delete("case");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
   const openCase = (cat: string, caseName: string) => {
     const next = new URLSearchParams(searchParams);
     next.set("category", cat);
     next.set("case", caseName);
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
   const closeDetail = () => {
     const next = new URLSearchParams(searchParams);
     next.delete("case");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
     setDetail(null);
   };
 

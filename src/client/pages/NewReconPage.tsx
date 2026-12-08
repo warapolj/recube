@@ -217,7 +217,7 @@ export function NewReconPage() {
   const handleClearLinkedScramble = () => {
     setSelectedScramble(null);
     setScrambleText("");
-    setSearchParams(new URLSearchParams());
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

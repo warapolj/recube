@@ -204,7 +204,7 @@ export function SolvesPage() {
     if (val) next.set(key, val);
     else next.delete(key);
     if (key !== "page") next.delete("page");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
   const toggleSolver = (name: string) => {
@@ -224,7 +224,7 @@ export function SolvesPage() {
   const clearAllFilters = () => {
     setSearchInput("");
     setSolverQuery("");
-    setSearchParams(new URLSearchParams());
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;

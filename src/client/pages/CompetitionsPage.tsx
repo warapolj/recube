@@ -72,7 +72,7 @@ export function CompetitionsPage() {
     if (val) next.set(key, val);
     else next.delete(key);
     if (key !== "page") next.delete("page");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;

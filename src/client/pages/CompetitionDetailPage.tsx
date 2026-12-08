@@ -97,7 +97,7 @@ export function CompetitionDetailPage() {
     const next = new URLSearchParams(searchParams);
     if (val) next.set(k, val);
     else next.delete(k);
-    setSearchParams(next);
+    setSearchParams(next, { replace: true });
   };
 
   // Group podiums by event
