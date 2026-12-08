@@ -7,6 +7,7 @@ import {
   Globe,
   Play,
   Plus,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -204,6 +205,16 @@ export function SolvesPage() {
     setSolverDropdownOpen(false);
   };
 
+  const hasActiveFilters = Boolean(
+    event || country || method || q || selectedSolvers.length > 0 || sort !== "date_desc"
+  );
+
+  const clearAllFilters = () => {
+    setSearchInput("");
+    setSolverQuery("");
+    setSearchParams(new URLSearchParams());
+  };
+
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return (
@@ -244,35 +255,48 @@ export function SolvesPage() {
 
       {/* Filters */}
       <section className="space-y-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4">
-        {/* Event pills */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => updateParam("event", "")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              !event
-                ? "bg-emerald-500 text-zinc-950"
-                : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
-            }`}
-          >
-            All Events
-          </button>
-          {(data?.facets.events ?? []).map((ev) => (
+        {/* Event pills + Clear All Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
-              key={ev.event}
               type="button"
-              onClick={() => updateParam("event", ev.event)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                event === ev.event
+              onClick={() => updateParam("event", "")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                !event
                   ? "bg-emerald-500 text-zinc-950"
                   : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
               }`}
             >
-              <EventIcon event={ev.event} className="text-sm" />
-              <span>{formatEventLabel(ev.event)}</span>
-              <span className="opacity-60">({ev.count.toLocaleString()})</span>
+              All Events
             </button>
-          ))}
+            {(data?.facets.events ?? []).map((ev) => (
+              <button
+                key={ev.event}
+                type="button"
+                onClick={() => updateParam("event", ev.event)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  event === ev.event
+                    ? "bg-emerald-500 text-zinc-950"
+                    : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
+                }`}
+              >
+                <EventIcon event={ev.event} className="text-sm" />
+                <span>{formatEventLabel(ev.event)}</span>
+                <span className="opacity-60">({ev.count.toLocaleString()})</span>
+              </button>
+            ))}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Clear Filters
+            </button>
+          )}
         </div>
 
         {/* Search + Country + Method + Sort */}
