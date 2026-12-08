@@ -27,6 +27,7 @@ interface SolverFacet {
 interface SolvesResponse {
   items: SolveRecord[];
   total: number;
+  total_solvers?: number;
   page: number;
   limit: number;
   facets: {
@@ -59,6 +60,9 @@ export function SolvesPage() {
   const [solverQuery, setSolverQuery] = useState("");
   const [solverDropdownOpen, setSolverDropdownOpen] = useState(false);
   const [solverResults, setSolverResults] = useState<SolverFacet[]>([]);
+  const [solverTotal, setSolverTotal] = useState(0);
+  const [solverHasMore, setSolverHasMore] = useState(false);
+  const [solverLoading, setSolverLoading] = useState(false);
   const solverBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -77,19 +81,71 @@ export function SolvesPage() {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [solverDropdownOpen]);
 
-  // Fetch matching solvers from all 481+ solvers in D1
+  // Fetch first page of matching solvers from D1 when opened or query changes
   useEffect(() => {
     if (!solverDropdownOpen) return;
+    let cancelled = false;
     const timer = setTimeout(() => {
-      const params = new URLSearchParams();
+      setSolverLoading(true);
+      const params = new URLSearchParams({ limit: "30", offset: "0" });
       if (solverQuery.trim()) params.set("q", solverQuery.trim());
       fetch(`/api/solves/solvers?${params.toString()}`)
-        .then((r) => r.json() as Promise<{ items: SolverFacet[] }>)
-        .then((res) => setSolverResults(res.items ?? []))
-        .catch(() => {});
+        .then(
+          (r) =>
+            r.json() as Promise<{ items: SolverFacet[]; total: number; has_more: boolean }>
+        )
+        .then((res) => {
+          if (cancelled) return;
+          setSolverResults(res.items ?? []);
+          setSolverTotal(res.total ?? 0);
+          setSolverHasMore(Boolean(res.has_more));
+          setSolverLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) setSolverLoading(false);
+        });
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [solverQuery, solverDropdownOpen]);
+
+  const loadMoreSolvers = () => {
+    if (solverLoading || !solverHasMore) return;
+    setSolverLoading(true);
+    const params = new URLSearchParams({
+      limit: "30",
+      offset: String(solverResults.length),
+    });
+    if (solverQuery.trim()) params.set("q", solverQuery.trim());
+    fetch(`/api/solves/solvers?${params.toString()}`)
+      .then(
+        (r) =>
+          r.json() as Promise<{ items: SolverFacet[]; total: number; has_more: boolean }>
+      )
+      .then((res) => {
+        setSolverResults((prev) => {
+          const seen = new Set(prev.map((x) => x.solver_name));
+          const merged = [...prev];
+          for (const item of res.items ?? []) {
+            if (!seen.has(item.solver_name)) merged.push(item);
+          }
+          return merged;
+        });
+        setSolverTotal(res.total ?? 0);
+        setSolverHasMore(Boolean(res.has_more));
+        setSolverLoading(false);
+      })
+      .catch(() => setSolverLoading(false));
+  };
+
+  const handleSolverListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) {
+      loadMoreSolvers();
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,7 +218,9 @@ export function SolvesPage() {
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-2.5">
                 <div className="text-xs text-zinc-500">Solvers</div>
-                <div className="font-mono text-lg font-bold text-zinc-100">480+</div>
+                <div className="font-mono text-lg font-bold text-zinc-100">
+                  {(data.total_solvers ?? data.facets.solvers.length).toLocaleString()}
+                </div>
               </div>
             </div>
           )}
@@ -277,33 +335,45 @@ export function SolvesPage() {
               </div>
 
               {solverDropdownOpen && (
-                <div className="absolute left-0 z-50 mt-1.5 max-h-64 w-72 overflow-y-auto rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md">
-                  {solverResults.length === 0 ? (
+                <div
+                  onScroll={handleSolverListScroll}
+                  className="absolute left-0 z-50 mt-1.5 max-h-72 w-72 overflow-y-auto overscroll-contain rounded-xl border border-zinc-700/80 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md"
+                >
+                  {solverResults.length === 0 && !solverLoading ? (
                     <div className="px-3 py-2.5 text-xs text-zinc-500">No solvers found</div>
                   ) : (
-                    solverResults.map((s) => {
-                      const isPicked = selectedSolvers.includes(s.solver_name);
-                      return (
-                        <button
-                          key={s.solver_name}
-                          type="button"
-                          onClick={() => toggleSolver(s.solver_name)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                            isPicked
-                              ? "bg-emerald-500/15 text-emerald-300"
-                              : "text-zinc-200 hover:bg-zinc-800"
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
-                            <span className="truncate font-medium">{s.solver_name}</span>
-                          </span>
-                          <span className="shrink-0 font-mono text-[11px] text-zinc-500">
-                            {s.count}
-                          </span>
-                        </button>
-                      );
-                    })
+                    <>
+                      {solverResults.map((s) => {
+                        const isPicked = selectedSolvers.includes(s.solver_name);
+                        return (
+                          <button
+                            key={s.solver_name}
+                            type="button"
+                            onClick={() => toggleSolver(s.solver_name)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                              isPicked
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : "text-zinc-200 hover:bg-zinc-800"
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
+                              <span className="truncate font-medium">{s.solver_name}</span>
+                            </span>
+                            <span className="shrink-0 font-mono text-[11px] text-zinc-500">
+                              {s.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      <div className="border-t border-zinc-800/80 px-2.5 py-1.5 text-center text-[11px] text-zinc-500">
+                        {solverLoading
+                          ? "Loading more solvers..."
+                          : solverHasMore
+                          ? `Showing ${solverResults.length} of ${solverTotal} — scroll for more`
+                          : `Showing all ${solverResults.length} solver${solverResults.length === 1 ? "" : "s"}`}
+                      </div>
+                    </>
                   )}
                 </div>
               )}

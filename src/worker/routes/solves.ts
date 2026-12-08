@@ -12,22 +12,38 @@ export const solvesRoutes = new Hono<AppEnv>();
 
 solvesRoutes.get("/solvers", async (c) => {
   const q = c.req.query("q")?.trim() || "";
+  const limit = Math.min(50, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
+  const offset = Math.max(0, parseInt(c.req.query("offset") || "0", 10));
   const whereSql = q ? "WHERE s.solver_name LIKE ? OR s.solver_wca_id LIKE ?" : "";
   const params = q ? [`%${q}%`, `%${q}%`] : [];
 
-  const rows = await c.env.DB.prepare(
-    `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
-     FROM solves s
-     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-     ${whereSql}
-     GROUP BY s.solver_name
-     ORDER BY count DESC
-     LIMIT 25`
-  )
-    .bind(...params)
-    .all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>();
+  const [countRow, rows] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT COUNT(DISTINCT s.solver_name) as total FROM solves s ${whereSql}`
+    )
+      .bind(...params)
+      .first<{ total: number }>(),
+    c.env.DB.prepare(
+      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       ${whereSql}
+       GROUP BY s.solver_name
+       ORDER BY count DESC, s.solver_name ASC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>(),
+  ]);
 
-  return c.json({ items: rows.results });
+  const total = countRow?.total ?? 0;
+  return c.json({
+    items: rows.results,
+    total,
+    offset,
+    limit,
+    has_more: offset + rows.results.length < total,
+  });
 });
 
 solvesRoutes.get("/", async (c) => {
@@ -109,7 +125,7 @@ solvesRoutes.get("/", async (c) => {
     .bind(...params, limit, offset)
     .all<SolveRecord>();
 
-  const [eventsFacet, methodsFacet, solversFacet] = await Promise.all([
+  const [eventsFacet, methodsFacet, solversFacet, totalSolversRow] = await Promise.all([
     c.env.DB.prepare("SELECT event, COUNT(*) as count FROM solves GROUP BY event ORDER BY count DESC").all<{
       event: string;
       count: number;
@@ -125,11 +141,13 @@ solvesRoutes.get("/", async (c) => {
        ORDER BY count DESC
        LIMIT 40`
     ).all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>(),
+    c.env.DB.prepare("SELECT COUNT(DISTINCT solver_name) as count FROM solves").first<{ count: number }>(),
   ]);
 
   return c.json({
     items: rows.results,
     total: countRow?.total ?? 0,
+    total_solvers: totalSolversRow?.count ?? solversFacet.results.length,
     page,
     limit,
     facets: {
