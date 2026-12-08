@@ -1,5 +1,6 @@
-import { BrowserRouter, Link, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Outlet, Route, Routes } from "react-router";
 import { Navbar } from "./components/Navbar";
+import { ReconsSubNav } from "./components/ui";
 import { SolvesPage } from "./pages/SolvesPage";
 import { SolveDetailPage } from "./pages/SolveDetailPage";
 import { NewReconPage } from "./pages/NewReconPage";
@@ -12,6 +13,15 @@ import { AboutPage } from "./pages/AboutPage";
 import { LearnPage } from "./pages/LearnPage";
 import { TrainerPage } from "./pages/TrainerPage";
 
+function ReconsLayout() {
+  return (
+    <div>
+      <ReconsSubNav />
+      <Outlet />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -19,16 +29,21 @@ export function App() {
         <Navbar />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
           <Routes>
-            <Route path="/" element={<SolvesPage />} />
-            <Route path="/solve/:id" element={<SolveDetailPage />} />
+            {/* Recons section (Solves, Competitions, Scrambles) */}
+            <Route element={<ReconsLayout />}>
+              <Route path="/" element={<SolvesPage />} />
+              <Route path="/recons" element={<SolvesPage />} />
+              <Route path="/solve/:id" element={<SolveDetailPage />} />
+              <Route path="/competitions" element={<CompetitionsPage />} />
+              <Route path="/competition/:key" element={<CompetitionDetailPage />} />
+              <Route path="/scrambles" element={<ScramblesPage />} />
+              <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
+            </Route>
+
             <Route path="/new" element={<NewReconPage />} />
-            <Route path="/scrambles" element={<ScramblesPage />} />
-            <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
             <Route path="/algs" element={<AlgsPage />} />
             <Route path="/trainer" element={<TrainerPage />} />
             <Route path="/learn" element={<LearnPage />} />
-            <Route path="/competitions" element={<CompetitionsPage />} />
-            <Route path="/competition/:key" element={<CompetitionDetailPage />} />
             <Route path="/about" element={<AboutPage />} />
           </Routes>
         </main>
@@ -36,11 +51,21 @@ export function App() {
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4">
             <span>
               recube — Open-source speedcubing study &amp; algorithm explorer. Credits to{" "}
-              <a href="https://reco.nz" target="_blank" rel="noreferrer" className="text-zinc-400 underline hover:text-emerald-400">
+              <a
+                href="https://reco.nz"
+                target="_blank"
+                rel="noreferrer"
+                className="text-zinc-400 underline hover:text-emerald-400"
+              >
                 reco.nz
               </a>{" "}
               &amp;{" "}
-              <a href="https://www.worldcubeassociation.org" target="_blank" rel="noreferrer" className="text-zinc-400 underline hover:text-emerald-400">
+              <a
+                href="https://www.worldcubeassociation.org"
+                target="_blank"
+                rel="noreferrer"
+                className="text-zinc-400 underline hover:text-emerald-400"
+              >
                 WCA
               </a>
               .

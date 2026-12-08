@@ -24,12 +24,15 @@ import {
   ALG_SETS,
   type AlgSetId,
   type CuratedAlgCase,
-  getCasesBySet,
   getSetupForCase,
 } from "../../shared/cubing/algSets";
 import { invertAlg } from "../../shared/cubing/cube3x3";
+import { useAlgSet } from "../hooks/useAlgSet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
 import { TwistyCube } from "../components/TwistyCube";
+import { ModernSelect } from "../components/ModernSelect";
+import { PageHeader, PillTabs, StatCard } from "../components/ui";
+import { CubeLoader } from "../components/CubeLoader";
 import {
   computeAo5,
   effectiveTimeMs,
@@ -80,10 +83,12 @@ export function TrainerPage() {
     [sheetEntries],
   );
 
+  const { cases: loadedSetCases, loading: setLoading } = useAlgSet(activeSet);
+
   const availableCases: CuratedAlgCase[] = useMemo(() => {
     if (activeSet === "sheet") return sheetCases;
-    return getCasesBySet(activeSet);
-  }, [activeSet, sheetCases]);
+    return loadedSetCases;
+  }, [activeSet, sheetCases, loadedSetCases]);
 
   // Selected case IDs for current set
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -301,51 +306,41 @@ export function TrainerPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+      <PageHeader
+        eyebrow={
+          <>
             <Dumbbell className="h-3.5 w-3.5" />
             Speedcubing Training Studio
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">
-            Algorithm Trainer &amp; Recognition Quiz
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Drill OLL, PLL, F2L, COLL, ZBLS, ZBLL, and CMLL with randomized scrambles, track your per-case times, and manage your personal Alg Sheet.
-          </p>
-        </div>
-
-        <Link
-          to="/learn"
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 sm:self-auto"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-          New to cubing? Basic Tutorial →
-        </Link>
-      </div>
-
-      {/* Mode Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-zinc-800 pb-3">
-        {[
-          { id: "drill" as const, label: "Alg Trainer", icon: Dumbbell },
-          { id: "quiz" as const, label: "Recognition Quiz", icon: Brain },
-          { id: "sheet" as const, label: `My Alg Sheet (${sheetEntries.length})`, icon: Bookmark },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setParam("tab", id)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              tab === id
-                ? "bg-emerald-500 text-zinc-950"
-                : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
-            }`}
+          </>
+        }
+        title="Algorithm Trainer & Recognition Quiz"
+        subtitle="Drill OLL, PLL, F2L, COLL, CMLL, WV, SV, ELL, ZBLS (303), and ZBLL (472) with randomized scrambles, track per-case times, and manage your personal Alg Sheet."
+        action={
+          <Link
+            to="/learn"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
           >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
+            <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            New to cubing? Basic Tutorial →
+          </Link>
+        }
+      />
+
+      <div className="border-b border-zinc-800 pb-3">
+        <PillTabs<TrainerTab>
+          activeId={tab}
+          onChange={(nextTab) => setParam("tab", nextTab)}
+          items={[
+            { id: "drill", label: "Alg Trainer", icon: <Dumbbell className="h-4 w-4" /> },
+            { id: "quiz", label: "Recognition Quiz", icon: <Brain className="h-4 w-4" /> },
+            {
+              id: "sheet",
+              label: "My Alg Sheet",
+              badge: sheetEntries.length,
+              icon: <Bookmark className="h-4 w-4" />,
+            },
+          ]}
+        />
       </div>
 
       {/* =================================================================== */}
@@ -522,7 +517,9 @@ export function TrainerPage() {
           </div>
 
           {/* Main Training Stage + Stats */}
-          {availableCases.length === 0 ? (
+          {setLoading ? (
+            <CubeLoader label="Loading algorithm set..." />
+          ) : availableCases.length === 0 ? (
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center">
               <Bookmark className="mx-auto h-8 w-8 text-zinc-600" />
               <h2 className="mt-3 text-base font-semibold text-white">Your Alg Sheet is empty</h2>
@@ -614,7 +611,7 @@ export function TrainerPage() {
 
                     {currentCase?.proCategory && currentCase?.proCaseName && (
                       <Link
-                        to={`/algs?category=${encodeURIComponent(currentCase.proCategory)}&case=${encodeURIComponent(currentCase.proCaseName)}`}
+                        to={`/algs?tab=recon&category=${encodeURIComponent(currentCase.proCategory)}&case=${encodeURIComponent(currentCase.proCaseName)}`}
                         className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:underline"
                       >
                         See how pros solve this
@@ -721,20 +718,10 @@ export function TrainerPage() {
               {/* Right: Session Stats & History */}
               <div className="space-y-4 lg:col-span-4">
                 <div className="grid grid-cols-2 gap-2.5">
-                  {[
-                    { label: "Solves", value: String(setSolves.length) },
-                    { label: "Best", value: bestMs !== null ? formatTimeMs(bestMs) : "—" },
-                    { label: "Mean", value: meanMs !== null ? formatTimeMs(meanMs) : "—" },
-                    { label: "Ao5", value: ao5Ms !== null ? formatTimeMs(ao5Ms) : "—" },
-                  ].map((stat) => (
-                    <div
-                      key={stat.label}
-                      className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-center"
-                    >
-                      <div className="text-[11px] uppercase tracking-wider text-zinc-500">{stat.label}</div>
-                      <div className="mt-0.5 font-mono text-lg font-bold text-white">{stat.value}</div>
-                    </div>
-                  ))}
+                  <StatCard label="Solves" value={setSolves.length} />
+                  <StatCard label="Best" value={bestMs !== null ? formatTimeMs(bestMs) : "—"} />
+                  <StatCard label="Mean" value={meanMs !== null ? formatTimeMs(meanMs) : "—"} />
+                  <StatCard label="Ao5" value={ao5Ms !== null ? formatTimeMs(ao5Ms) : "—"} />
                 </div>
 
                 {/* Recent Solves */}
@@ -869,7 +856,7 @@ export function TrainerPage() {
 function RecognitionQuiz() {
   const quizSets = ALG_SETS.filter((s) => s.quizSupported);
   const [quizSet, setQuizSet] = useState<AlgSetId>("pll");
-  const pool = useMemo(() => getCasesBySet(quizSet), [quizSet]);
+  const { cases: pool } = useAlgSet(quizSet);
 
   const [question, setQuestion] = useState<{
     target: CuratedAlgCase;
@@ -1197,20 +1184,25 @@ function MyAlgSheetTab({
           className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 sm:col-span-3"
           required
         />
-        <select
+        <ModernSelect
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 sm:col-span-2"
-        >
-          <option value="PLL">PLL</option>
-          <option value="OLL">OLL</option>
-          <option value="F2L">F2L</option>
-          <option value="COLL">COLL</option>
-          <option value="ZBLS">ZBLS</option>
-          <option value="ZBLL">ZBLL</option>
-          <option value="CMLL">CMLL</option>
-          <option value="OTHER">Other</option>
-        </select>
+          onChange={setCategory}
+          ariaLabel="Algorithm category"
+          className="sm:col-span-2"
+          options={[
+            { value: "PLL", label: "PLL" },
+            { value: "OLL", label: "OLL" },
+            { value: "F2L", label: "F2L" },
+            { value: "COLL", label: "COLL" },
+            { value: "CMLL", label: "CMLL" },
+            { value: "WV", label: "WV" },
+            { value: "SV", label: "SV" },
+            { value: "ELL", label: "ELL" },
+            { value: "ZBLS", label: "ZBLS" },
+            { value: "ZBLL", label: "ZBLL" },
+            { value: "OTHER", label: "Other" },
+          ]}
+        />
         <input
           type="text"
           value={alg}

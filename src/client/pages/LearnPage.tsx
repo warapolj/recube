@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
+import { PageHeader, PillTabs } from "../components/ui";
 import { getCasesBySet } from "../../shared/cubing/algSets";
 
 type LearnTab = "notation" | "beginner" | "cfop";
@@ -242,52 +243,37 @@ export function LearnPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+      <PageHeader
+        eyebrow={
+          <>
             <BookOpen className="h-3.5 w-3.5" />
             Interactive 3D Guide
-          </div>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-white">
-            Learn to Solve the Rubik&apos;s Cube
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Master cube notation, the 7-step Beginner Method, and transition into CFOP with interactive 3D animations.
-          </p>
-        </div>
-
-        <Link
-          to="/trainer"
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 sm:self-auto"
-        >
-          <Dumbbell className="h-4 w-4" />
-          Open Alg Trainer
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-zinc-800 pb-3">
-        {[
-          { id: "notation" as const, label: "1. Cube Notation", icon: Compass },
-          { id: "beginner" as const, label: "2. Beginner Method (7 Steps)", icon: BookOpen },
-          { id: "cfop" as const, label: "3. Next Step: CFOP (F2L + 2-Look)", icon: Sparkles },
-        ].map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-              tab === id
-                ? "bg-emerald-500 text-zinc-950"
-                : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
-            }`}
+          </>
+        }
+        title="Learn to Solve the Rubik's Cube"
+        subtitle="Master cube notation, the 7-step Beginner Method, and transition into CFOP with interactive 3D animations."
+        action={
+          <Link
+            to="/trainer"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
           >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
+            <Dumbbell className="h-4 w-4" />
+            Open Alg Trainer
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        }
+      />
+
+      <div className="border-b border-zinc-800 pb-3">
+        <PillTabs<LearnTab>
+          activeId={tab}
+          onChange={setTab}
+          items={[
+            { id: "notation", label: "1. Cube Notation", icon: <Compass className="h-4 w-4" /> },
+            { id: "beginner", label: "2. Beginner Method (7 Steps)", icon: <BookOpen className="h-4 w-4" /> },
+            { id: "cfop", label: "3. Next Step: CFOP (F2L + 2-Look)", icon: <Sparkles className="h-4 w-4" /> },
+          ]}
+        />
       </div>
 
       {/* TAB 1: CUBE NOTATION */}

@@ -7,9 +7,12 @@ export type AlgSetId =
   | "oll"
   | "f2l"
   | "coll"
+  | "cmll"
+  | "wv"
+  | "sv"
+  | "ell"
   | "zbls"
-  | "zbll"
-  | "cmll";
+  | "zbll";
 
 export interface CuratedAlgCase {
   id: string;
@@ -22,15 +25,17 @@ export interface CuratedAlgCase {
   /** Recognition mode for 2D LastLayerDiagram */
   diagramMode: "OLL" | "PLL" | "FULL" | "F2L";
   notes?: string;
-  /** Optional link into /algs?category=...&case=... */
+  /** Optional link into /algs?tab=recon&category=...&case=... */
   proCategory?: string;
   proCaseName?: string;
+  source?: string;
 }
 
 export interface AlgSetMeta {
   id: AlgSetId;
   name: string;
   shortName: string;
+  count: number;
   level: "Beginner" | "Intermediate" | "Advanced" | "Expert";
   description: string;
   diagramMode: "OLL" | "PLL" | "FULL" | "F2L";
@@ -42,6 +47,7 @@ export const ALG_SETS: AlgSetMeta[] = [
     id: "2look-oll",
     name: "2-Look OLL",
     shortName: "2L OLL",
+    count: 10,
     level: "Beginner",
     description: "Orient the Last Layer in 2 steps: 3 edge cases + 7 corner (OCLL) cases.",
     diagramMode: "OLL",
@@ -51,6 +57,7 @@ export const ALG_SETS: AlgSetMeta[] = [
     id: "2look-pll",
     name: "2-Look PLL",
     shortName: "2L PLL",
+    count: 6,
     level: "Beginner",
     description: "Permute the Last Layer in 2 steps: 2 corner swaps + 4 edge cycles (EPLL).",
     diagramMode: "PLL",
@@ -58,8 +65,9 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "pll",
-    name: "Full PLL (21)",
+    name: "PLL",
     shortName: "PLL",
+    count: 21,
     level: "Intermediate",
     description: "All 21 Permutation of the Last Layer cases to finish CFOP in one look.",
     diagramMode: "PLL",
@@ -67,8 +75,9 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "oll",
-    name: "Full OLL (57)",
+    name: "OLL",
     shortName: "OLL",
+    count: 57,
     level: "Intermediate",
     description: "All 57 Orientation of the Last Layer cases grouped by top-face shape.",
     diagramMode: "OLL",
@@ -76,8 +85,9 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
   {
     id: "f2l",
-    name: "F2L (41)",
+    name: "F2L",
     shortName: "F2L",
+    count: 41,
     level: "Intermediate",
     description: "All 41 standard First Two Layers cases for the front-right slot.",
     diagramMode: "F2L",
@@ -87,35 +97,69 @@ export const ALG_SETS: AlgSetMeta[] = [
     id: "coll",
     name: "COLL",
     shortName: "COLL",
+    count: 40,
     level: "Advanced",
     description: "Orient & permute LL corners when edges are oriented, leaving an EPLL or skip.",
     diagramMode: "FULL",
     quizSupported: true,
   },
   {
-    id: "zbls",
-    name: "ZBLS / VHLS",
-    shortName: "ZBLS",
+    id: "cmll",
+    name: "CMLL",
+    shortName: "CMLL",
+    count: 42,
     level: "Advanced",
-    description: "Insert the last F2L pair while orienting all 4 Last Layer edges for ZBLL/COLL.",
+    description: "All 42 Corners of the Last Layer algorithms for Roux (ignoring M-slice).",
+    diagramMode: "FULL",
+    quizSupported: true,
+  },
+  {
+    id: "wv",
+    name: "Winter Variation",
+    shortName: "WV",
+    count: 27,
+    level: "Advanced",
+    description: "Insert the last F2L pair while orienting all LL corners to skip OLL.",
+    diagramMode: "OLL",
+    quizSupported: false,
+  },
+  {
+    id: "sv",
+    name: "Summer Variation",
+    shortName: "SV",
+    count: 27,
+    level: "Advanced",
+    description: "Orient LL corners while inserting a split last F2L pair (R U R' trigger).",
+    diagramMode: "OLL",
+    quizSupported: false,
+  },
+  {
+    id: "ell",
+    name: "ELL",
+    shortName: "ELL",
+    count: 25,
+    level: "Advanced",
+    description: "Orient and permute the 4 Last Layer edges when corners are already solved.",
+    diagramMode: "FULL",
+    quizSupported: false,
+  },
+  {
+    id: "zbls",
+    name: "ZBLS",
+    shortName: "ZBLS",
+    count: 303,
+    level: "Expert",
+    description: "All 303 Zborowski-Bruchem Last Slot cases across F2L slots 1–41 (orienting LL edges).",
     diagramMode: "F2L",
     quizSupported: false,
   },
   {
     id: "zbll",
-    name: "ZBLL (Core)",
+    name: "ZBLL",
     shortName: "ZBLL",
+    count: 472,
     level: "Expert",
-    description: "Curated high-frequency 1-Look Last Layer algorithms when LL edges are oriented.",
-    diagramMode: "FULL",
-    quizSupported: false,
-  },
-  {
-    id: "cmll",
-    name: "CMLL (Roux)",
-    shortName: "CMLL",
-    level: "Advanced",
-    description: "Corners of the Last Layer for Roux without preserving the M-slice.",
+    description: "All 472 1-Look Last Layer algorithms (T, U, L, H, Pi, Sune, Antisune) when LL edges are oriented.",
     diagramMode: "FULL",
     quizSupported: false,
   },
