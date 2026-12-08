@@ -74,7 +74,7 @@ export function ScrambleDetailPage() {
             alg={scramble.scramble_text}
             setupAnchor="start"
             jumpToEnd
-            className="h-56 w-full"
+            className="h-80 w-full"
           />
         </div>
       </section>

@@ -131,7 +131,7 @@ export function AddAlgorithmModal({
 
           {alg.trim().length >= 3 && (
             <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-              <TwistyCube alg={alg.trim()} setupAnchor="end" tempoScale={1.3} className="h-44 w-full" />
+              <TwistyCube alg={alg.trim()} setupAnchor="end" tempoScale={1.3} className="h-72 w-full" />
             </div>
           )}
 

@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router";
 import { BarChart3, Copy, ExternalLink, GitCompareArrows, Layers, Plus, Video } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
-import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
@@ -48,8 +47,6 @@ export function SolveDetailPage() {
   const [data, setData] = useState<SolveDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeStepIdx, setActiveStepIdx] = useState<number | null>(null);
-  const [vizMode, setVizMode] = useState<"3D" | "2D">("3D");
-  const [tempo, setTempo] = useState(1.8);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -236,54 +233,32 @@ export function SolveDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* 3D Player Card */}
         <section className="flex flex-col rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 lg:col-span-5">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-zinc-400">
-              {activeStepIdx !== null
-                ? `Previewing up to step ${activeStepIdx + 1}`
-                : "Full Solve Replay"}
-            </span>
-            <div className="flex items-center gap-2">
-              {activeStepIdx !== null && (
-                <button
-                  type="button"
-                  onClick={() => setActiveStepIdx(null)}
-                  className="rounded-md bg-emerald-500/15 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-500/25"
-                >
-                  Show Full
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setVizMode((m) => (m === "3D" ? "2D" : "3D"))}
-                className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
-              >
-                {vizMode}
-              </button>
-              <ModernSelect
-                ariaLabel="Playback speed"
-                size="sm"
-                className="w-24"
-                value={String(tempo)}
-                onChange={(val) => setTempo(parseFloat(val))}
-                options={[
-                  { value: "0.8", label: "0.8x" },
-                  { value: "1.2", label: "1.2x" },
-                  { value: "1.8", label: "1.8x" },
-                  { value: "3", label: "3.0x" },
-                ]}
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 p-2">
+          <div className="flex-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90">
             <TwistyCube
               puzzle={puzzle}
               setupAlg={solve.scramble_text || ""}
               alg={displayedAlg}
-              visualization={vizMode}
-              tempoScale={tempo}
+              tempoScale={1.5}
               jumpToEnd={activeStepIdx !== null}
-              className="h-80 w-full sm:h-96"
+              className="h-96 w-full sm:h-[27rem]"
+              headerLeft={
+                <>
+                  <span>
+                    {activeStepIdx !== null
+                      ? `Previewing up to step ${activeStepIdx + 1}`
+                      : "Full Solve Replay"}
+                  </span>
+                  {activeStepIdx !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepIdx(null)}
+                      className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300 hover:bg-emerald-500/25"
+                    >
+                      Show Full
+                    </button>
+                  )}
+                </>
+              }
             />
           </div>
         </section>

@@ -313,7 +313,7 @@ export function LearnPage() {
                 alg={selectedMove.move}
                 setupAnchor="start"
                 tempoScale={1.1}
-                className="h-72 w-full"
+                className="h-80 w-full"
               />
             </div>
 

@@ -355,7 +355,7 @@ function StandardAlgsView({
                   alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
                   setupAnchor="end"
                   tempoScale={1.3}
-                  className="h-60 w-full"
+                  className="h-80 w-full"
                 />
               </div>
 
@@ -728,7 +728,7 @@ function ReconAlgsView() {
                 alg={activeVariantAlg}
                 setupAnchor="end"
                 tempoScale={1.3}
-                className="h-56 w-full"
+                className="h-80 w-full"
               />
             </div>
           )}

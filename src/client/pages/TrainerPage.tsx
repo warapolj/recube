@@ -671,7 +671,7 @@ export function TrainerPage() {
                         alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
                         setupAnchor="end"
                         tempoScale={1.3}
-                        className="h-64 w-full"
+                        className="h-80 w-full"
                       />
                     </div>
                   )}
