@@ -110,75 +110,57 @@ function isWebGLSupported(): boolean {
   return webglSupportedCache;
 }
 
-// Map cubing.js's harsh primary RGB hex colors to our modern GAN/MoYu speedcube palette
+// Map cubing.js's harsh primary RGB hex colors to our modern matte-satin speedcube palette
 function remapModernSpeedcubeColor(hex: number): number {
   const r = (hex >> 16) & 255;
   const g = (hex >> 8) & 255;
   const b = hex & 255;
   // White
-  if (r > 235 && g > 235 && b > 235) return 0xf8fafc;
+  if (r > 235 && g > 235 && b > 235) return 0xf1f5f9;
   // Yellow
-  if (r > 220 && g > 200 && b < 80) return 0xfacc15;
+  if (r > 220 && g > 200 && b < 80) return 0xf5c400;
   // Red
-  if (r > 200 && g < 60 && b < 60) return 0xef4444;
+  if (r > 200 && g < 60 && b < 60) return 0xd91c1c;
   // Orange
-  if (r > 210 && g >= 80 && g < 180 && b < 60) return 0xf97316;
+  if (r > 210 && g >= 80 && g < 180 && b < 60) return 0xff5e00;
   // Green
-  if (r < 70 && g > 170 && b < 90) return 0x22c55e;
+  if (r < 70 && g > 170 && b < 90) return 0x00b84c;
   // Blue
-  if (r < 60 && g < 100 && b > 180) return 0x2563eb;
+  if (r < 60 && g < 100 && b > 180) return 0x0052e0;
   // Black / Core
   if (r < 25 && g < 25 && b < 25) return 0x161922;
   return hex;
 }
 
-/** Upgrade non-3x3 cubing.js 3D puzzles from flat neon MeshBasicMaterial to shaded speedcube colors. */
+/**
+ * Refine non-3x3 cubing.js 3D puzzles by remapping harsh neon MeshBasicMaterial colors
+ * in-place to our modern speedcube palette (never swapping to lit MeshStandardMaterial,
+ * because cubing.js scenes don't carry studio lights and lit materials render black).
+ */
 async function enhanceTwisty3DAppearance(el: TwistyPlayerInstance) {
   if (typeof el.experimentalCurrentThreeJSPuzzleObject !== "function") return;
   try {
     const puzzleObj = await el.experimentalCurrentThreeJSPuzzleObject();
     if (!puzzleObj) return;
 
-    // Walk up to the THREE.Scene and add balanced studio lighting once
-    let root: THREE.Object3D = puzzleObj;
-    while (root.parent) root = root.parent;
-    if (!root.userData.__recubeStudioLit) {
-      root.userData.__recubeStudioLit = true;
-      const hemi = new THREE.HemisphereLight(0xf8fafc, 0x27272a, 1.15);
-      const key = new THREE.DirectionalLight(0xffffff, 1.25);
-      key.position.set(5, 8, 6);
-      const rim = new THREE.DirectionalLight(0x34d399, 0.45);
-      rim.position.set(-5, -4, -6);
-      root.add(hemi, key, rim);
-    }
+    const remapMat = (mat: THREE.Material) => {
+      const basic = mat as THREE.MeshBasicMaterial;
+      if (!basic.color) return;
+      const origHex = basic.color.getHex();
+      const mapped = remapModernSpeedcubeColor(origHex);
+      if (mapped !== origHex) {
+        basic.color.setHex(mapped);
+        basic.needsUpdate = true;
+      }
+    };
 
-    // Upgrade flat unlit sticker materials to soft glossy MeshStandardMaterial
     puzzleObj.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
-      const upgradeMat = (mat: THREE.Material): THREE.Material => {
-        if ((mat as { userData?: Record<string, unknown> }).userData?.__recubeUpgraded) return mat;
-        const basic = mat as THREE.MeshBasicMaterial;
-        if (!basic.color) return mat;
-        const origHex = basic.color.getHex();
-        const mapped = remapModernSpeedcubeColor(origHex);
-        const isCore = mapped === 0x161922;
-        const next = new THREE.MeshStandardMaterial({
-          color: mapped,
-          roughness: isCore ? 0.55 : 0.24,
-          metalness: isCore ? 0.08 : 0.04,
-          side: basic.side,
-          transparent: basic.transparent,
-          opacity: basic.opacity,
-        });
-        next.userData.__recubeUpgraded = true;
-        return next;
-      };
-
       if (Array.isArray(mesh.material)) {
-        mesh.material = mesh.material.map(upgradeMat);
+        mesh.material.forEach(remapMat);
       } else {
-        mesh.material = upgradeMat(mesh.material);
+        remapMat(mesh.material);
       }
     });
   } catch {
