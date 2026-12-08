@@ -94,8 +94,9 @@ export function TrainerPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [randomAuf, setRandomAuf] = useState(true);
-  const [showHint, setShowHint] = useState(false);
-  const [show3D, setShow3D] = useState(false);
+  const [showHint, setShowHint] = useState(true);
+  const [show3D, setShow3D] = useState(true);
+  const [activeAlgIdx, setActiveAlgIdx] = useState(0);
 
   // Reset selected cases to all when switching set
   useEffect(() => {
@@ -124,7 +125,7 @@ export function TrainerPage() {
       const next = pool[Math.floor(Math.random() * pool.length)];
       setCurrentCase(next);
       setCurrentSetup(getSetupForCase(next, randomAuf));
-      setShowHint(false);
+      setActiveAlgIdx(0);
     },
     [activePool, randomAuf],
   );
@@ -321,7 +322,7 @@ export function TrainerPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
           >
             <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
-            New to cubing? Basic Tutorial →
+            Cube Notation Guide →
           </Link>
         }
       />
@@ -621,37 +622,48 @@ export function TrainerPage() {
                   </div>
 
                   {showHint && currentCase && (
-                    <div className="mt-3 flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 sm:flex-row sm:items-center">
-                      {currentCase.diagramMode !== "F2L" && (
-                        <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-                          <LastLayerDiagram
-                            alg={currentCase.algs[0]}
-                            mode={currentCase.diagramMode === "OLL" ? "OLL" : "PLL"}
-                            className="h-full w-full"
-                          />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-white">{currentCase.name}</span>
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                            {currentCase.group}
-                          </span>
-                        </div>
-                        {currentCase.algs.map((a, idx) => (
-                          <code
-                            key={a}
-                            className={`block font-mono text-sm ${
-                              idx === 0 ? "font-bold text-emerald-400" : "text-zinc-400"
-                            }`}
-                          >
-                            {idx > 0 ? `Alt ${idx}: ` : ""}
-                            {a}
-                          </code>
-                        ))}
-                        {currentCase.notes && (
-                          <p className="text-xs text-zinc-400">{currentCase.notes}</p>
+                    <div className="mt-3 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        {currentCase.diagramMode !== "F2L" && (
+                          <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+                            <LastLayerDiagram
+                              alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
+                              mode={currentCase.diagramMode === "OLL" ? "OLL" : "PLL"}
+                              className="h-full w-full"
+                            />
+                          </div>
                         )}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-white">{currentCase.name}</span>
+                            <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                              {currentCase.group}
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            {currentCase.algs.map((a, idx) => {
+                              const isActive = idx === activeAlgIdx;
+                              return (
+                                <button
+                                  key={a}
+                                  type="button"
+                                  onClick={() => setActiveAlgIdx(idx)}
+                                  className={`block w-full rounded-lg px-2 py-1 text-left font-mono text-sm transition ${
+                                    isActive
+                                      ? "bg-emerald-500/15 font-bold text-emerald-400 ring-1 ring-emerald-500/30"
+                                      : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                                  }`}
+                                >
+                                  {idx > 0 ? `Alt ${idx}: ` : ""}
+                                  {a}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {currentCase.notes && (
+                            <p className="text-xs text-zinc-400">{currentCase.notes}</p>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -659,11 +671,11 @@ export function TrainerPage() {
                   {show3D && currentCase && (
                     <div className="mt-3 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
                       <TwistyCube
-                        key={`${currentCase.id}-${currentSetup}`}
-                        alg={currentCase.algs[0]}
+                        key={`${currentCase.id}-${activeAlgIdx}-${currentSetup}`}
+                        alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
                         setupAnchor="end"
                         tempoScale={1.3}
-                        className="h-60 w-full"
+                        className="h-64 w-full"
                       />
                     </div>
                   )}

@@ -156,6 +156,7 @@ function StandardAlgsView({
   const [q, setQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(STANDARD_PAGE_SIZE);
   const [selectedCase, setSelectedCase] = useState<CuratedAlgCase | null>(null);
+  const [selectedAlgIdx, setSelectedAlgIdx] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   const setMeta = ALG_SETS.find((s) => s.id === activeSet)!;
@@ -166,6 +167,7 @@ function StandardAlgsView({
   }, [activeSet]);
 
   useEffect(() => {
+    setSelectedAlgIdx(0);
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (selectedCase) {
@@ -320,8 +322,8 @@ function StandardAlgsView({
               {/* Interactive 3D Preview */}
               <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
                 <TwistyCube
-                  key={selectedCase.id}
-                  alg={selectedCase.algs[0]}
+                  key={`${selectedCase.id}-${selectedAlgIdx}`}
+                  alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
                   setupAnchor="end"
                   tempoScale={1.3}
                   className="h-60 w-full"
@@ -346,14 +348,25 @@ function StandardAlgsView({
                 {selectedCase.algs.map((alg, idx) => {
                   const pinId = `${selectedCase.id}-${idx}`;
                   const pinned = isPinned(pinId);
+                  const isPlaying = idx === selectedAlgIdx;
                   return (
                     <div
                       key={alg}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3"
+                      onClick={() => setSelectedAlgIdx(idx)}
+                      className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                        isPlaying
+                          ? "border-emerald-500/60 bg-emerald-500/10"
+                          : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                      }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                          {idx === 0 ? "Primary" : `Alternative ${idx}`}
+                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          <span>{idx === 0 ? "Primary" : `Alternative ${idx}`}</span>
+                          {isPlaying && (
+                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] text-emerald-300">
+                              3D Active
+                            </span>
+                          )}
                         </div>
                         <code className="mt-0.5 block break-words font-mono text-sm font-semibold text-emerald-400">
                           {alg}
@@ -361,7 +374,8 @@ function StandardAlgsView({
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation();
                           togglePin({
                             id: pinId,
                             name: selectedCase.name,
@@ -370,8 +384,8 @@ function StandardAlgsView({
                             diagramMode: selectedCase.diagramMode,
                             proCategory: selectedCase.proCategory,
                             proCaseName: selectedCase.proCaseName,
-                          })
-                        }
+                          });
+                        }}
                         className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                           pinned
                             ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
@@ -500,8 +514,25 @@ function ReconAlgsView() {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<AlgCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [activeVariantAlg, setActiveVariantAlg] = useState<string>("");
+  const [solversModal, setSolversModal] = useState<{
+    caseName: string;
+    alg: string;
+    solvers: AlgCaseDetail["variants"][number]["solvers"];
+  } | null>(null);
+  const [solverModalQ, setSolverModalQ] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { isPinned, togglePin } = useAlgSheet();
+
+  useEffect(() => {
+    if (detail?.variants[0]?.normalized_alg) {
+      setActiveVariantAlg(detail.variants[0].normalized_alg);
+    } else if (detail?.preview_alg) {
+      setActiveVariantAlg(detail.preview_alg);
+    } else {
+      setActiveVariantAlg("");
+    }
+  }, [detail]);
 
   const isDrawerOpen = Boolean(selectedCase);
 
@@ -611,7 +642,11 @@ function ReconAlgsView() {
         ref={dialogRef}
         onCancel={(e) => {
           e.preventDefault();
-          closeDetail();
+          if (solversModal) {
+            setSolversModal(null);
+          } else {
+            closeDetail();
+          }
         }}
         onClick={(e) => {
           if (e.target === dialogRef.current) closeDetail();
@@ -659,15 +694,45 @@ function ReconAlgsView() {
 
         <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
           {detailLoading && <CubeLoader label="Loading algorithm variants..." size="sm" className="py-10" />}
+          {!detailLoading && activeVariantAlg && (
+            <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+              <TwistyCube
+                key={`${detail?.case_name}-${activeVariantAlg}`}
+                alg={activeVariantAlg}
+                setupAnchor="end"
+                tempoScale={1.3}
+                className="h-56 w-full"
+              />
+            </div>
+          )}
           {!detailLoading &&
             detail?.variants.map((v) => {
               const pct = Math.round((v.uses / Math.max(1, detail.total_uses)) * 100);
               const pinId = `pro-${detail.category}-${detail.case_name}-${v.normalized_alg}`;
               const pinned = isPinned(pinId);
+              const isPlaying = activeVariantAlg === v.normalized_alg;
+              const MAX_VISIBLE_SOLVERS = 6;
+              const visibleSolvers = v.solvers.slice(0, MAX_VISIBLE_SOLVERS);
+              const hiddenCount = Math.max(0, v.solvers.length - MAX_VISIBLE_SOLVERS);
               return (
-                <div key={v.normalized_alg} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3.5">
+                <div
+                  key={v.normalized_alg}
+                  onClick={() => setActiveVariantAlg(v.normalized_alg)}
+                  className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                    isPlaying
+                      ? "border-emerald-500/60 bg-emerald-500/10"
+                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <code className="text-sm font-semibold text-zinc-100">{v.normalized_alg}</code>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <code className="break-words text-sm font-semibold text-zinc-100">{v.normalized_alg}</code>
+                      {isPlaying && (
+                        <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          3D Active
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2.5 text-xs text-zinc-400">
                       <span className="font-mono">{v.move_count} STM</span>
                       <span className="font-mono font-semibold text-emerald-400">
@@ -675,7 +740,8 @@ function ReconAlgsView() {
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={(e) => {
+                          e.stopPropagation();
                           togglePin({
                             id: pinId,
                             name: detail.case_name,
@@ -684,8 +750,8 @@ function ReconAlgsView() {
                             diagramMode: detail.category === "OLL" ? "OLL" : "PLL",
                             proCategory: detail.category,
                             proCaseName: detail.case_name,
-                          })
-                        }
+                          });
+                        }}
                         title="Pin to My Alg Sheet"
                         className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
                           pinned
@@ -703,8 +769,9 @@ function ReconAlgsView() {
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(4, pct)}%` }} />
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {v.solvers.map((sv) => {
+                  {/* Max ~3 rows of solver chips + More popup modal */}
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {visibleSolvers.map((sv) => {
                       const targetUrl =
                         sv.uses === 1 && sv.solves[0]
                           ? `/solve/${sv.solves[0].id}`
@@ -713,7 +780,10 @@ function ReconAlgsView() {
                         <Link
                           key={sv.solver_name}
                           to={targetUrl}
-                          onClick={() => dialogRef.current?.close()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dialogRef.current?.close();
+                          }}
                           className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 py-1 pl-1.5 pr-2.5 text-xs transition hover:border-emerald-500/40 hover:bg-zinc-900"
                         >
                           <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
@@ -722,11 +792,104 @@ function ReconAlgsView() {
                         </Link>
                       );
                     })}
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSolverModalQ("");
+                          setSolversModal({
+                            caseName: detail.case_name,
+                            alg: v.normalized_alg,
+                            solvers: v.solvers,
+                          });
+                        }}
+                        className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        +{hiddenCount} more
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
         </div>
+
+        {/* Popup Modal for All Solvers using an Algorithm Variant */}
+        {solversModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`All solvers using ${solversModal.alg}`}
+            onClick={() => setSolversModal(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[80dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-800 bg-zinc-900/80 p-4">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-emerald-300">
+                    {solversModal.caseName} · {solversModal.solvers.length} solvers
+                  </div>
+                  <code className="mt-0.5 block break-words font-mono text-sm font-bold text-white">
+                    {solversModal.alg}
+                  </code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSolversModal(null)}
+                  aria-label="Close solvers modal"
+                  className="rounded-lg border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="border-b border-zinc-800/80 p-3">
+                <SearchInput
+                  value={solverModalQ}
+                  onChange={setSolverModalQ}
+                  placeholder="Filter solver name..."
+                  className="w-full"
+                />
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                <div className="flex flex-wrap gap-2">
+                  {solversModal.solvers
+                    .filter((sv) =>
+                      !solverModalQ.trim()
+                        ? true
+                        : sv.solver_name.toLowerCase().includes(solverModalQ.trim().toLowerCase()),
+                    )
+                    .map((sv) => {
+                      const targetUrl =
+                        sv.uses === 1 && sv.solves[0]
+                          ? `/solve/${sv.solves[0].id}`
+                          : `/?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(solversModal.alg)}`;
+                      return (
+                        <Link
+                          key={sv.solver_name}
+                          to={targetUrl}
+                          onClick={() => {
+                            setSolversModal(null);
+                            dialogRef.current?.close();
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 py-1 pl-1.5 pr-2.5 text-xs transition hover:border-emerald-500/40 hover:bg-zinc-800"
+                        >
+                          <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
+                          <span className="font-medium text-zinc-200">{sv.solver_name}</span>
+                          <span className="font-mono text-[11px] text-zinc-400">({sv.uses}×)</span>
+                        </Link>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </dialog>
 
       {/* Algorithm Cards Grid */}

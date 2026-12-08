@@ -533,7 +533,7 @@ export function SolvesPage() {
                 </Link>{" "}
                 and{" "}
                 <Link to="/learn" className="text-emerald-400 underline">
-                  Tutorial
+                  Notation Guide
                 </Link>{" "}
                 which work offline without database queries.
               </p>
