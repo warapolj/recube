@@ -116,6 +116,7 @@ export function TwistyCube({
   const playerRef = useRef<TwistyPlayerInstance | null>(null);
   const scrubberRef = useRef<HTMLInputElement>(null);
   const durationRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
 
   const [vizMode, setVizMode] = useState<"3D" | "2D" | "experimental-2D-LL">(visualization);
   const [speed, setSpeed] = useState<string>(() => closestSpeedValue(tempoScale));
@@ -168,13 +169,13 @@ export function TwistyCube({
         // Subscribe to timeline state without re-rendering on every frame
         try {
           el.experimentalModel?.coarseTimelineInfo?.addFreshListener((info) => {
-            if (cancelled) return;
+            if (!mountedRef.current) return;
             setPlaying(Boolean(info.playing));
             setAtStart(Boolean(info.atStart));
             setAtEnd(Boolean(info.atEnd));
           });
           el.experimentalModel?.detailedTimelineInfo?.addFreshListener((info) => {
-            if (cancelled || !scrubberRef.current) return;
+            if (!mountedRef.current || !scrubberRef.current) return;
             const end = Math.max(0, info.timeRange?.end ?? 0);
             const cur = Math.max(0, Math.min(end, info.timestamp ?? 0));
             durationRef.current = end;
@@ -214,7 +215,9 @@ export function TwistyCube({
 
   // Clean up element ref on unmount so StrictMode / remounts start cleanly
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       playerRef.current = null;
       if (containerRef.current) {
         containerRef.current.innerHTML = "";

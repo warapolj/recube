@@ -1,4 +1,6 @@
 import { StrictMode } from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -101,5 +103,13 @@ describe("TwistyCube custom Recube 3D player", () => {
     await waitFor(() => {
       expect(latest.tempoScale).toBe(2);
     });
+  });
+
+  it("keeps twisty-player as display: grid in index.css so controlPanel='none' never collapses canvas height to 0", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/client/index.css"), "utf8");
+    const match = css.match(/twisty-player\s*\{[^}]*\}/);
+    expect(match).not.toBeNull();
+    expect(match![0]).toContain("display: grid");
+    expect(match![0]).not.toContain("display: block");
   });
 });
