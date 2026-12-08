@@ -276,15 +276,17 @@ export function SolvesPage() {
                       </span>
                     </td>
                     <td data-label="Solver" className="px-4 py-3 font-medium text-zinc-100">
-                      <Link to={`/solve/${solve.id}`} className="inline-flex items-center gap-2 hover:text-emerald-300">
-                        <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="sm" />
-                        <span className="truncate">{solve.solver_name}</span>
+                      <Link to={`/solve/${solve.id}`} className="inline-flex items-center gap-2.5 hover:text-emerald-300">
+                        <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
+                        <div className="min-w-0 leading-tight">
+                          <div className="truncate font-medium">{solve.solver_name}</div>
+                          {solve.solver_wca_id && (
+                            <div className="mt-0.5 font-mono text-[11px] font-normal text-zinc-500">
+                              {solve.solver_wca_id}
+                            </div>
+                          )}
+                        </div>
                       </Link>
-                      {solve.solver_wca_id && (
-                        <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
-                          {solve.solver_wca_id}
-                        </span>
-                      )}
                     </td>
                     <td data-label="Method" className="px-4 py-3 text-zinc-400">
                       {solve.method || "—"}

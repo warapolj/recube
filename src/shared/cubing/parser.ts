@@ -77,13 +77,16 @@ export function classifyStepComment(comment: string): string {
   const c = comment.toLowerCase().trim();
   if (!c) return "OTHER";
   if (/\binspect/.test(c)) return "INSPECTION";
-  if (/\bzbll\b/.test(c)) return "ZBLL";
+  if (/\b(zbll|2gll)\b/.test(c)) return "ZBLL";
   if (/\bcoll\b/.test(c)) return "COLL";
   if (/\bcmll\b/.test(c)) return "CMLL";
+  if (/\bcll\b/.test(c)) return "CLL";
+  if (/\bell\b/.test(c)) return "ELL";
+  if (/\bpbl\b/.test(c)) return "PBL";
   if (/\bwv\b|winter variation/.test(c)) return "WV";
   if (/\bvls\b|\bols\b/.test(c)) return "OLS";
-  if (/\bpll\b|perm\b/.test(c)) return "PLL";
-  if (/\boll\b|\b1lll\b|\bll\b/.test(c)) return "OLL";
+  if (/\b(epll|cpll|pll)\b|perm\b/.test(c)) return "PLL";
+  if (/\b(ollcp|oll|1lll|ll)\b/.test(c)) return "OLL";
   if (/\bx+cross\b|\bcross\b|\beoline\b|\bfb\b|first block/.test(c)) return "CROSS";
   if (/\bf2l\b|\bpair\b|\bslot\b|\bsb\b|second block/.test(c)) return "F2L";
   if (/\bauf\b/.test(c)) return "AUF";
@@ -153,7 +156,7 @@ export function parseReconstruction(raw: string, event = "3x3"): ParsedReconstru
             moveCount: coreCount,
           };
         }
-      } else if (["ZBLL", "COLL", "CMLL", "WV", "OLS"].includes(category)) {
+      } else if (["ZBLL", "COLL", "CMLL", "CLL", "ELL", "PBL", "WV", "OLS"].includes(category)) {
         const explicit = extractExplicitCaseName(comment, category);
         detectedAlg = {
           category,
