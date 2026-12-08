@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { ArrowUpDown, Award, Calendar, MapPin, Search, Trophy, Users } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge } from "../components/EventBadge";
+import { countryToFlag, countryToName } from "../../shared/countries";
 
 interface CompetitionItem {
   comp_key: string;
@@ -180,9 +181,19 @@ export function CompetitionsPage() {
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
                   {(comp.city || comp.country_iso2) && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-zinc-500" />
-                      {[comp.city, comp.country_iso2].filter(Boolean).join(", ")}
+                    <span className="inline-flex items-center gap-1.5">
+                      {comp.country_iso2 ? (
+                        <span title={countryToName(comp.country_iso2)} className="text-sm leading-none">
+                          {countryToFlag(comp.country_iso2)}
+                        </span>
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5 text-zinc-500" />
+                      )}
+                      <span>
+                        {[comp.city, comp.country_iso2 ? countryToName(comp.country_iso2) : null]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
                     </span>
                   )}
                   {(comp.start_date || comp.latest_date) && (

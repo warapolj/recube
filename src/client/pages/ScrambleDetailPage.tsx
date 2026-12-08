@@ -5,6 +5,7 @@ import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
+import { countryToFlag } from "../../shared/countries";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, type ScrambleRecord, type SolveRecord } from "../../shared/types";
 
@@ -105,6 +106,7 @@ export function ScrambleDetailPage() {
                             to={`/solve/${solve.id}`}
                             className="text-base font-bold text-white hover:text-emerald-300"
                           >
+                            {solve.solver_country ? `${countryToFlag(solve.solver_country)} ` : ""}
                             {solve.solver_name}
                           </Link>
                           <div className="text-xs text-zinc-400">

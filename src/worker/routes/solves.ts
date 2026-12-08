@@ -24,7 +24,7 @@ solvesRoutes.get("/solvers", async (c) => {
       .bind(...params)
       .first<{ total: number }>(),
     c.env.DB.prepare(
-      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
+      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
        FROM solves s
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
        ${whereSql}
@@ -33,7 +33,13 @@ solvesRoutes.get("/solvers", async (c) => {
        LIMIT ? OFFSET ?`
     )
       .bind(...params, limit, offset)
-      .all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>(),
+      .all<{
+        solver_name: string;
+        solver_wca_id: string | null;
+        solver_avatar: string | null;
+        solver_country: string | null;
+        count: number;
+      }>(),
   ]);
 
   const total = countRow?.total ?? 0;
@@ -49,6 +55,7 @@ solvesRoutes.get("/solvers", async (c) => {
 solvesRoutes.get("/", async (c) => {
   const event = c.req.query("event")?.trim() || "";
   const solverParam = c.req.query("solver")?.trim() || "";
+  const country = c.req.query("country")?.trim().toUpperCase() || "";
   const method = c.req.query("method")?.trim() || "";
   const competition = c.req.query("competition")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
@@ -79,6 +86,10 @@ solvesRoutes.get("/", async (c) => {
     where.push(`s.solver_name IN (${placeholders})`);
     params.push(...solversList);
   }
+  if (country) {
+    where.push("UPPER(p.country_iso2) = ?");
+    params.push(country);
+  }
   if (method) {
     where.push("LOWER(s.method) = LOWER(?)");
     params.push(method);
@@ -103,7 +114,11 @@ solvesRoutes.get("/", async (c) => {
   else if (sort === "stm_asc") orderBy = "COALESCE(s.stm, 9999) ASC";
 
   const countRow = await c.env.DB.prepare(
-    `SELECT COUNT(*) as total FROM solves s JOIN scrambles sc ON sc.id = s.scramble_id ${whereSql}`
+    `SELECT COUNT(*) as total
+     FROM solves s
+     JOIN scrambles sc ON sc.id = s.scramble_id
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+     ${whereSql}`
   )
     .bind(...params)
     .first<{ total: number }>();
@@ -125,7 +140,7 @@ solvesRoutes.get("/", async (c) => {
     .bind(...params, limit, offset)
     .all<SolveRecord>();
 
-  const [eventsFacet, methodsFacet, solversFacet, totalSolversRow] = await Promise.all([
+  const [eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] = await Promise.all([
     c.env.DB.prepare("SELECT event, COUNT(*) as count FROM solves GROUP BY event ORDER BY count DESC").all<{
       event: string;
       count: number;
@@ -134,13 +149,27 @@ solvesRoutes.get("/", async (c) => {
       "SELECT method, COUNT(*) as count FROM solves WHERE method IS NOT NULL AND method != '' GROUP BY method ORDER BY count DESC"
     ).all<{ method: string; count: number }>(),
     c.env.DB.prepare(
-      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
+      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
        FROM solves s
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
        GROUP BY s.solver_name
        ORDER BY count DESC
        LIMIT 40`
-    ).all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>(),
+    ).all<{
+      solver_name: string;
+      solver_wca_id: string | null;
+      solver_avatar: string | null;
+      solver_country: string | null;
+      count: number;
+    }>(),
+    c.env.DB.prepare(
+      `SELECT UPPER(p.country_iso2) AS country, COUNT(*) as count
+       FROM solves s
+       JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       WHERE p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''
+       GROUP BY UPPER(p.country_iso2)
+       ORDER BY count DESC`
+    ).all<{ country: string; count: number }>(),
     c.env.DB.prepare("SELECT COUNT(DISTINCT solver_name) as count FROM solves").first<{ count: number }>(),
   ]);
 
@@ -154,6 +183,7 @@ solvesRoutes.get("/", async (c) => {
       events: eventsFacet.results,
       methods: methodsFacet.results,
       solvers: solversFacet.results,
+      countries: countriesFacet.results,
     },
   });
 });
@@ -177,7 +207,7 @@ solvesRoutes.get("/:id", async (c) => {
 
   const [siblings, algs] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT s.id, s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, s.time_display, s.time_centis, s.method, s.stm, s.tps, s.solve_date, s.reconstructor
+      `SELECT s.id, s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, s.time_display, s.time_centis, s.method, s.stm, s.tps, s.solve_date, s.reconstructor
        FROM solves s
        LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
        WHERE s.scramble_id = ? AND s.id != ?

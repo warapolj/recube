@@ -5,6 +5,7 @@ import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge, EventIcon } from "../components/EventBadge";
+import { countryToFlag, countryToName } from "../../shared/countries";
 import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
 interface CompetitionDetailResponse {
@@ -98,9 +99,22 @@ export function CompetitionDetailPage() {
             <h1 className="text-2xl font-bold text-white sm:text-3xl">{competition.name}</h1>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-400">
               {(competition.city || competition.country_iso2) && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-4 w-4 text-zinc-500" />
-                  {[competition.city, competition.country_iso2].filter(Boolean).join(", ")}
+                <span className="inline-flex items-center gap-1.5">
+                  {competition.country_iso2 ? (
+                    <span title={countryToName(competition.country_iso2)} className="text-base leading-none">
+                      {countryToFlag(competition.country_iso2)}
+                    </span>
+                  ) : (
+                    <MapPin className="h-4 w-4 text-zinc-500" />
+                  )}
+                  <span>
+                    {[
+                      competition.city,
+                      competition.country_iso2 ? countryToName(competition.country_iso2) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
                 </span>
               )}
               {competition.start_date && (
@@ -188,8 +202,15 @@ export function CompetitionDetailPage() {
                 <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                 <div className="min-w-0 leading-tight">
                   <div className="truncate font-semibold text-zinc-100">{solve.solver_name}</div>
-                  {solve.solver_wca_id && (
-                    <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{solve.solver_wca_id}</div>
+                  {(solve.solver_wca_id || solve.solver_country) && (
+                    <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                      {solve.solver_country && (
+                        <span title={countryToName(solve.solver_country)}>
+                          {countryToFlag(solve.solver_country)}
+                        </span>
+                      )}
+                      {solve.solver_wca_id && <span>{solve.solver_wca_id}</span>}
+                    </div>
                   )}
                 </div>
               </Link>
@@ -259,8 +280,15 @@ export function CompetitionDetailPage() {
                     <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                     <div className="min-w-0 leading-tight">
                       <div className="truncate font-medium text-zinc-100">{solve.solver_name}</div>
-                      {solve.solver_wca_id && (
-                        <div className="mt-0.5 font-mono text-[11px] text-zinc-500">{solve.solver_wca_id}</div>
+                      {(solve.solver_wca_id || solve.solver_country) && (
+                        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                          {solve.solver_country && (
+                            <span title={countryToName(solve.solver_country)}>
+                              {countryToFlag(solve.solver_country)}
+                            </span>
+                          )}
+                          {solve.solver_wca_id && <span>{solve.solver_wca_id}</span>}
+                        </div>
                       )}
                     </div>
                   </Link>

@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   Calendar,
   GitCompareArrows,
+  Globe,
   Play,
   Plus,
   Search,
@@ -16,12 +17,14 @@ import {
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge, EventIcon } from "../components/EventBadge";
+import { countryToFlag, countryToName } from "../../shared/countries";
 import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
 interface SolverFacet {
   solver_name: string;
   solver_wca_id: string | null;
   solver_avatar: string | null;
+  solver_country?: string | null;
   count: number;
 }
 
@@ -35,6 +38,7 @@ interface SolvesResponse {
     events: Array<{ event: string; count: number }>;
     methods: Array<{ method: string; count: number }>;
     solvers: SolverFacet[];
+    countries?: Array<{ country: string; count: number }>;
   };
 }
 
@@ -45,6 +49,7 @@ export function SolvesPage() {
 
   const event = searchParams.get("event") ?? "";
   const solverParam = searchParams.get("solver") ?? "";
+  const country = searchParams.get("country") ?? "";
   const method = searchParams.get("method") ?? "";
   const q = searchParams.get("q") ?? "";
   const sort = searchParams.get("sort") ?? "date_desc";
@@ -154,6 +159,7 @@ export function SolvesPage() {
     const params = new URLSearchParams();
     if (event) params.set("event", event);
     if (solverParam) params.set("solver", solverParam);
+    if (country) params.set("country", country);
     if (method) params.set("method", method);
     if (q) params.set("q", q);
     if (sort) params.set("sort", sort);
@@ -170,7 +176,7 @@ export function SolvesPage() {
       });
 
     return () => controller.abort();
-  }, [event, solverParam, method, q, sort, page]);
+  }, [event, solverParam, country, method, q, sort, page]);
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -261,10 +267,10 @@ export function SolvesPage() {
           ))}
         </div>
 
-        {/* Search + Method + Sort */}
+        {/* Search + Country + Method + Sort */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           <form
-            className="relative sm:col-span-2 lg:col-span-6"
+            className="relative sm:col-span-2 lg:col-span-4"
             onSubmit={(e) => {
               e.preventDefault();
               updateParam("q", searchInput.trim());
@@ -275,12 +281,29 @@ export function SolvesPage() {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search solver, competition, scramble, or moves..."
+              placeholder="Search solver, competition, scramble, moves..."
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
             />
           </form>
 
           <div className="lg:col-span-3">
+            <ModernSelect
+              ariaLabel="Filter by solver country"
+              value={country}
+              onChange={(val) => updateParam("country", val)}
+              icon={<Globe className="h-4 w-4" />}
+              options={[
+                { value: "", label: "All Countries" },
+                ...(data?.facets.countries ?? []).map((ct) => ({
+                  value: ct.country,
+                  label: `${countryToFlag(ct.country)} ${countryToName(ct.country)}`,
+                  badge: ct.count,
+                })),
+              ]}
+            />
+          </div>
+
+          <div className="lg:col-span-2">
             <ModernSelect
               ariaLabel="Filter by method"
               value={method}
@@ -361,7 +384,10 @@ export function SolvesPage() {
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
-                              <span className="truncate font-medium">{s.solver_name}</span>
+                              <span className="truncate font-medium">
+                                {s.solver_country ? `${countryToFlag(s.solver_country)} ` : ""}
+                                {s.solver_name}
+                              </span>
                             </span>
                             <span className="shrink-0 font-mono text-[11px] text-zinc-500">
                               {s.count}
@@ -459,9 +485,14 @@ export function SolvesPage() {
                       <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                       <div className="min-w-0 leading-tight">
                         <div className="truncate font-semibold text-zinc-100">{solve.solver_name}</div>
-                        {solve.solver_wca_id && (
-                          <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
-                            {solve.solver_wca_id}
+                        {(solve.solver_wca_id || solve.solver_country) && (
+                          <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                            {solve.solver_country && (
+                              <span title={countryToName(solve.solver_country)}>
+                                {countryToFlag(solve.solver_country)}
+                              </span>
+                            )}
+                            {solve.solver_wca_id && <span>{solve.solver_wca_id}</span>}
                           </div>
                         )}
                       </div>
@@ -574,9 +605,14 @@ export function SolvesPage() {
                             <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                             <div className="min-w-0 leading-tight">
                               <div className="truncate font-medium">{solve.solver_name}</div>
-                              {solve.solver_wca_id && (
-                                <div className="mt-0.5 font-mono text-[11px] font-normal text-zinc-500">
-                                  {solve.solver_wca_id}
+                              {(solve.solver_wca_id || solve.solver_country) && (
+                                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] font-normal text-zinc-500">
+                                  {solve.solver_country && (
+                                    <span title={countryToName(solve.solver_country)}>
+                                      {countryToFlag(solve.solver_country)}
+                                    </span>
+                                  )}
+                                  {solve.solver_wca_id && <span>{solve.solver_wca_id}</span>}
                                 </div>
                               )}
                             </div>

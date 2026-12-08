@@ -6,6 +6,7 @@ import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
+import { countryToFlag, countryToName } from "../../shared/countries";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
   eventToTwistyPuzzle,
@@ -20,6 +21,7 @@ interface SolveDetailResponse {
     solver_name: string;
     solver_wca_id: string | null;
     solver_avatar?: string | null;
+    solver_country?: string | null;
     time_display: string;
     method: string | null;
     stm: number | null;
@@ -160,6 +162,16 @@ export function SolveDetailPage() {
               <Link to={`/?solver=${encodeURIComponent(solve.solver_name)}`} className="hover:text-emerald-300">
                 {solve.solver_name}
               </Link>
+              {solve.solver_country && (
+                <Link
+                  to={`/?country=${encodeURIComponent(solve.solver_country)}`}
+                  title={`Filter solves from ${countryToName(solve.solver_country)}`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-0.5 text-xs font-medium text-zinc-300 hover:border-emerald-500/40"
+                >
+                  <span>{countryToFlag(solve.solver_country)}</span>
+                  <span>{countryToName(solve.solver_country)}</span>
+                </Link>
+              )}
               {solve.solver_wca_id && (
                 <a
                   href={`https://www.worldcubeassociation.org/persons/${solve.solver_wca_id}`}
@@ -477,7 +489,10 @@ export function SolveDetailPage() {
                 <div className="flex min-w-0 items-center gap-2.5">
                   <SolverAvatar name={sib.solver_name} avatarUrl={sib.solver_avatar} size="md" />
                   <div className="min-w-0">
-                    <div className="truncate font-medium text-zinc-100">{sib.solver_name}</div>
+                    <div className="truncate font-medium text-zinc-100">
+                      {sib.solver_country ? `${countryToFlag(sib.solver_country)} ` : ""}
+                      {sib.solver_name}
+                    </div>
                     <div className="text-xs text-zinc-500">
                       {sib.method || "—"} · {sib.stm ?? "—"} STM · {sib.tps ? `${sib.tps} TPS` : "—"}
                     </div>
