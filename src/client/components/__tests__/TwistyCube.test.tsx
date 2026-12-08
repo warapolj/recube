@@ -17,6 +17,16 @@ vi.mock("cubing/twisty", async () => {
     controlPanel = "bottom-row";
     background = "none";
     tempoScale = 1.5;
+    colorSchemeSet: string | null = null;
+    experimentalModel = {
+      twistySceneModel: {
+        colorScheme: {
+          set: (scheme: string) => {
+            this.colorSchemeSet = scheme;
+          },
+        },
+      },
+    };
 
     constructor(config: Record<string, unknown> = {}) {
       super();
@@ -63,6 +73,7 @@ describe("TwistyCube reusable player", () => {
     expect(latest.alg).toBe("R U R' U'");
     expect(latest.controlPanel).toBe("bottom-row");
     expect(latest.visualization).toBe("3D");
+    expect(latest.colorSchemeSet).toBe("dark");
 
     // Toggle 3D -> 2D
     fireEvent.click(vizBtn);
