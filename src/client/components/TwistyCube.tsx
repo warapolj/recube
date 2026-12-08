@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,7 +9,9 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import * as THREE from "three";
 import { ModernSelect } from "./ModernSelect";
+import { ModernCube3D, type ModernCube3DHandle } from "./ModernCube3D";
 
 interface TwistyPlayerInstance extends HTMLElement {
   puzzle: string;
@@ -19,12 +21,14 @@ interface TwistyPlayerInstance extends HTMLElement {
   visualization: "3D" | "2D" | "experimental-2D-LL";
   controlPanel: "bottom-row" | "none";
   background: "checkered" | "none";
+  hintFacelets: "floating" | "none" | "auto";
   tempoScale: number;
   jumpToStart?: () => void;
   jumpToEnd?: () => void;
   play?: () => void;
   pause?: () => void;
   togglePlay?: (play?: boolean) => void;
+  experimentalCurrentThreeJSPuzzleObject?: () => Promise<THREE.Object3D>;
   controller?: {
     jumpToStart?: (opts?: { flash?: boolean }) => void;
     jumpToEnd?: (opts?: { flash?: boolean }) => void;
@@ -84,6 +88,100 @@ function loadTwistyModule() {
   return twistyModulePromise;
 }
 
+// One-time WebGL support detection (so non-WebGL test environments fall back cleanly)
+let webglSupportedCache: boolean | null = null;
+function isWebGLSupported(): boolean {
+  if (webglSupportedCache !== null) return webglSupportedCache;
+  if (typeof document === "undefined") {
+    webglSupportedCache = false;
+    return false;
+  }
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    webglSupportedCache = Boolean(gl);
+  } catch {
+    webglSupportedCache = false;
+  }
+  return webglSupportedCache;
+}
+
+// Map cubing.js's harsh primary RGB hex colors to our modern GAN/MoYu speedcube palette
+function remapModernSpeedcubeColor(hex: number): number {
+  const r = (hex >> 16) & 255;
+  const g = (hex >> 8) & 255;
+  const b = hex & 255;
+  // White
+  if (r > 235 && g > 235 && b > 235) return 0xf8fafc;
+  // Yellow
+  if (r > 220 && g > 200 && b < 80) return 0xfacc15;
+  // Red
+  if (r > 200 && g < 60 && b < 60) return 0xef4444;
+  // Orange
+  if (r > 210 && g >= 80 && g < 180 && b < 60) return 0xf97316;
+  // Green
+  if (r < 70 && g > 170 && b < 90) return 0x22c55e;
+  // Blue
+  if (r < 60 && g < 100 && b > 180) return 0x2563eb;
+  // Black / Core
+  if (r < 25 && g < 25 && b < 25) return 0x161922;
+  return hex;
+}
+
+/** Upgrade non-3x3 cubing.js 3D puzzles from flat neon MeshBasicMaterial to shaded speedcube colors. */
+async function enhanceTwisty3DAppearance(el: TwistyPlayerInstance) {
+  if (typeof el.experimentalCurrentThreeJSPuzzleObject !== "function") return;
+  try {
+    const puzzleObj = await el.experimentalCurrentThreeJSPuzzleObject();
+    if (!puzzleObj) return;
+
+    // Walk up to the THREE.Scene and add balanced studio lighting once
+    let root: THREE.Object3D = puzzleObj;
+    while (root.parent) root = root.parent;
+    if (!root.userData.__recubeStudioLit) {
+      root.userData.__recubeStudioLit = true;
+      const hemi = new THREE.HemisphereLight(0xf8fafc, 0x27272a, 1.15);
+      const key = new THREE.DirectionalLight(0xffffff, 1.25);
+      key.position.set(5, 8, 6);
+      const rim = new THREE.DirectionalLight(0x34d399, 0.45);
+      rim.position.set(-5, -4, -6);
+      root.add(hemi, key, rim);
+    }
+
+    // Upgrade flat unlit sticker materials to soft glossy MeshStandardMaterial
+    puzzleObj.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const upgradeMat = (mat: THREE.Material): THREE.Material => {
+        if ((mat as { userData?: Record<string, unknown> }).userData?.__recubeUpgraded) return mat;
+        const basic = mat as THREE.MeshBasicMaterial;
+        if (!basic.color) return mat;
+        const origHex = basic.color.getHex();
+        const mapped = remapModernSpeedcubeColor(origHex);
+        const isCore = mapped === 0x161922;
+        const next = new THREE.MeshStandardMaterial({
+          color: mapped,
+          roughness: isCore ? 0.55 : 0.24,
+          metalness: isCore ? 0.08 : 0.04,
+          side: basic.side,
+          transparent: basic.transparent,
+          opacity: basic.opacity,
+        });
+        next.userData.__recubeUpgraded = true;
+        return next;
+      };
+
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map(upgradeMat);
+      } else {
+        mesh.material = upgradeMat(mesh.material);
+      }
+    });
+  } catch {
+    // Graceful no-op if puzzle isn't 3D or unmounted mid-load
+  }
+}
+
 function closestSpeedValue(n: number): string {
   let best = SPEED_OPTIONS[0];
   let bestDiff = Infinity;
@@ -114,6 +212,7 @@ export function TwistyCube({
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<TwistyPlayerInstance | null>(null);
+  const modernRef = useRef<ModernCube3DHandle | null>(null);
   const scrubberRef = useRef<HTMLInputElement>(null);
   const durationRef = useRef<number>(0);
   const mountedRef = useRef<boolean>(true);
@@ -124,6 +223,8 @@ export function TwistyCube({
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const useModern3D = puzzle === "3x3x3" && vizMode === "3D" && isWebGLSupported();
 
   useEffect(() => {
     setVizMode(visualization);
@@ -141,7 +242,14 @@ export function TwistyCube({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
+  // Mount / update cubing.js TwistyPlayer when NOT using our custom ModernCube3D
   useEffect(() => {
+    if (useModern3D) {
+      playerRef.current = null;
+      if (containerRef.current) containerRef.current.innerHTML = "";
+      return;
+    }
+
     let cancelled = false;
 
     loadTwistyModule().then(({ TwistyPlayer }) => {
@@ -154,6 +262,7 @@ export function TwistyCube({
           visualization: vizMode as never,
           controlPanel: "none",
           background,
+          hintFacelets: "none",
           experimentalSetupAnchor: setupAnchor,
           experimentalSetupAlg: setupAlg || "",
           alg,
@@ -190,10 +299,15 @@ export function TwistyCube({
         el.visualization = vizMode;
         el.controlPanel = "none";
         el.background = background;
+        el.hintFacelets = "none";
         el.experimentalSetupAnchor = setupAnchor;
         el.experimentalSetupAlg = setupAlg || "";
         el.alg = alg;
         el.tempoScale = parseFloat(speed);
+      }
+
+      if (vizMode === "3D") {
+        void enhanceTwisty3DAppearance(el);
       }
 
       if (jumpToEnd && typeof el.jumpToEnd === "function") {
@@ -211,7 +325,7 @@ export function TwistyCube({
     return () => {
       cancelled = true;
     };
-  }, [puzzle, setupAlg, alg, vizMode, setupAnchor, background, speed, jumpToEnd]);
+  }, [useModern3D, puzzle, setupAlg, alg, vizMode, setupAnchor, background, speed, jumpToEnd]);
 
   // Clean up element ref on unmount so StrictMode / remounts start cleanly
   useEffect(() => {
@@ -225,12 +339,31 @@ export function TwistyCube({
     };
   }, []);
 
+  const handleModernTimeline = useCallback(
+    (info: { playing: boolean; atStart: boolean; atEnd: boolean; current: number; duration: number }) => {
+      setPlaying(info.playing);
+      setAtStart(info.atStart);
+      setAtEnd(info.atEnd);
+      durationRef.current = info.duration;
+      if (scrubberRef.current) {
+        scrubberRef.current.max = String(info.duration || 1);
+        scrubberRef.current.value = String(info.current);
+      }
+    },
+    [],
+  );
+
   const showControls = !hideToolbar && controlPanel !== "none";
   const hasAlg = Boolean(alg.trim());
 
   const handleTogglePlay = () => {
+    if (!hasAlg) return;
+    if (useModern3D) {
+      modernRef.current?.togglePlay();
+      return;
+    }
     const el = playerRef.current;
-    if (!el || !hasAlg) return;
+    if (!el) return;
     if (el.controller?.togglePlay) {
       el.controller.togglePlay();
     } else if (playing) {
@@ -241,6 +374,10 @@ export function TwistyCube({
   };
 
   const handleJumpStart = () => {
+    if (useModern3D) {
+      modernRef.current?.jumpToStart();
+      return;
+    }
     const el = playerRef.current;
     if (!el) return;
     if (el.controller?.jumpToStart) el.controller.jumpToStart({ flash: false });
@@ -248,6 +385,10 @@ export function TwistyCube({
   };
 
   const handleJumpEnd = () => {
+    if (useModern3D) {
+      modernRef.current?.jumpToEnd();
+      return;
+    }
     const el = playerRef.current;
     if (!el) return;
     if (el.controller?.jumpToEnd) el.controller.jumpToEnd({ flash: false });
@@ -255,8 +396,13 @@ export function TwistyCube({
   };
 
   const handleStep = (direction: 1 | -1) => {
+    if (!hasAlg) return;
+    if (useModern3D) {
+      modernRef.current?.step(direction);
+      return;
+    }
     const el = playerRef.current;
-    if (!el || !hasAlg) return;
+    if (!el) return;
     el.controller?.animationController?.play({
       direction,
       untilBoundary: "move",
@@ -264,8 +410,13 @@ export function TwistyCube({
   };
 
   const handleScrub = (val: number) => {
+    if (!hasAlg) return;
+    if (useModern3D) {
+      modernRef.current?.seek(val);
+      return;
+    }
     const el = playerRef.current;
-    if (!el || !hasAlg) return;
+    if (!el) return;
     el.pause?.();
     try {
       el.experimentalModel?.timestampRequest?.set(val);
@@ -345,8 +496,22 @@ export function TwistyCube({
       )}
 
       {/* 3D / 2D Stage with subtle ambient studio vignette */}
-      <div className="relative min-h-[210px] flex-1 w-full bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.08),transparent_68%)]">
-        <div ref={containerRef} className="absolute inset-0" />
+      <div className="relative min-h-[210px] flex-1 w-full overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.09),transparent_68%)]">
+        {useModern3D ? (
+          <div key="modern-3d-stage" className="absolute inset-0">
+            <ModernCube3D
+              ref={modernRef}
+              setupAlg={setupAlg}
+              alg={alg}
+              setupAnchor={setupAnchor}
+              tempoScale={parseFloat(speed)}
+              jumpToEnd={jumpToEnd}
+              onTimelineChange={handleModernTimeline}
+            />
+          </div>
+        ) : (
+          <div key="twisty-fallback-stage" ref={containerRef} className="absolute inset-0" />
+        )}
       </div>
 
       {/* Custom Recube Dark-Mode Scrubber & Playback Bar */}
