@@ -2,8 +2,6 @@ import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-// Mock cubing/twisty with a realistic async custom element so tests verify StrictMode
-// mounting, 2D/3D toggling, speed dropdown updates, and native bottom-row controls.
 const createdPlayers: Array<Record<string, unknown>> = [];
 
 vi.mock("cubing/twisty", async () => {
@@ -14,16 +12,32 @@ vi.mock("cubing/twisty", async () => {
     experimentalSetupAlg = "";
     experimentalSetupAnchor = "start";
     visualization = "3D";
-    controlPanel = "bottom-row";
+    controlPanel = "none";
     background = "none";
     tempoScale = 1.5;
-    colorSchemeSet: string | null = null;
+    playCalled = 0;
+
+    controller = {
+      togglePlay: () => {
+        this.playCalled += 1;
+      },
+      jumpToStart: () => {},
+      jumpToEnd: () => {},
+      animationController: {
+        play: () => {},
+      },
+    };
+
     experimentalModel = {
-      twistySceneModel: {
-        colorSchemeRequest: {
-          set: (scheme: string) => {
-            this.colorSchemeSet = scheme;
-          },
+      timestampRequest: { set: () => {} },
+      coarseTimelineInfo: {
+        addFreshListener: (cb: (info: { playing: boolean; atStart: boolean; atEnd: boolean }) => void) => {
+          cb({ playing: false, atStart: true, atEnd: false });
+        },
+      },
+      detailedTimelineInfo: {
+        addFreshListener: (cb: (info: { timestamp: number; timeRange: { start: number; end: number } }) => void) => {
+          cb({ timestamp: 0, timeRange: { start: 0, end: 1000 } });
         },
       },
     };
@@ -47,8 +61,8 @@ vi.mock("cubing/twisty", async () => {
 
 import { TwistyCube } from "../TwistyCube";
 
-describe("TwistyCube reusable player", () => {
-  it("mounts TwistyPlayer cleanly under StrictMode with unified 2D/3D and Speed controls", async () => {
+describe("TwistyCube custom Recube 3D player", () => {
+  it("mounts TwistyPlayer cleanly under StrictMode with custom scrubber, Play/Step buttons, 2D/3D toggle, and Speed dropdown", async () => {
     createdPlayers.length = 0;
 
     render(
@@ -57,35 +71,33 @@ describe("TwistyCube reusable player", () => {
       </StrictMode>,
     );
 
-    // Unified top toolbar renders headerLeft, 3D toggle, and Speed ModernSelect
     expect(screen.getByText("Custom Label")).toBeTruthy();
-    const vizBtn = screen.getByRole("button", { name: /Toggle 2D or 3D view/i });
-    expect(vizBtn.textContent).toBe("3D");
+    const btn2d = screen.getByRole("button", { name: /^2D view$/i });
     const speedTrigger = screen.getByRole("combobox", { name: /Playback speed/i });
     expect(speedTrigger.textContent).toContain("1.5x");
+    expect(screen.getByRole("slider", { name: /Timeline scrubber/i })).toBeTruthy();
 
-    // Wait for async cubing/twisty import & StrictMode mount
     await waitFor(() => {
       expect(document.querySelector("twisty-player")).not.toBeNull();
     });
 
     const latest = createdPlayers[createdPlayers.length - 1];
     expect(latest.alg).toBe("R U R' U'");
-    expect(latest.controlPanel).toBe("bottom-row");
-    expect(latest.visualization).toBe("3D");
-    expect(latest.colorSchemeSet).toBe("dark");
+    expect(latest.controlPanel).toBe("none"); // uses Recube's custom dark-mode bar
 
     // Toggle 3D -> 2D
-    fireEvent.click(vizBtn);
+    fireEvent.click(btn2d);
     await waitFor(() => {
-      expect(vizBtn.textContent).toBe("2D");
       expect(latest.visualization).toBe("2D");
     });
 
+    // Press Play
+    fireEvent.click(screen.getByRole("button", { name: /^Play$/i }));
+    expect(latest.playCalled).toBe(1);
+
     // Change speed via ModernSelect dropdown
     fireEvent.click(speedTrigger);
-    const opt2x = screen.getByRole("option", { name: "2.0x" });
-    fireEvent.click(opt2x);
+    fireEvent.click(screen.getByRole("option", { name: "2.0x" }));
     await waitFor(() => {
       expect(latest.tempoScale).toBe(2);
     });

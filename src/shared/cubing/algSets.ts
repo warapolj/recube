@@ -4,6 +4,7 @@ export type AlgPuzzleId =
   | "3x3x3"
   | "2x2x2"
   | "4x4x4"
+  | "5x5x5"
   | "pyraminx"
   | "skewb"
   | "megaminx"
@@ -13,6 +14,7 @@ export const ALG_PUZZLES: Array<{ id: AlgPuzzleId; name: string; iconClass: stri
   { id: "3x3x3", name: "3x3x3", iconClass: "event-333" },
   { id: "2x2x2", name: "2x2x2", iconClass: "event-222" },
   { id: "4x4x4", name: "4x4x4", iconClass: "event-444" },
+  { id: "5x5x5", name: "5x5x5", iconClass: "event-555" },
   { id: "pyraminx", name: "Pyraminx", iconClass: "event-pyram" },
   { id: "skewb", name: "Skewb", iconClass: "event-skewb" },
   { id: "megaminx", name: "Megaminx", iconClass: "event-minx" },
@@ -25,6 +27,8 @@ export type AlgSetId =
   | "pll"
   | "oll"
   | "f2l"
+  | "adv-f2l"
+  | "cls"
   | "coll"
   | "cmll"
   | "wv"
@@ -39,6 +43,8 @@ export type AlgSetId =
   | "2x2-eg2"
   | "4x4-oll-parity"
   | "4x4-pll-parity"
+  | "5x5-l2c"
+  | "5x5-l2e"
   | "pyra-l3e"
   | "pyra-l4e"
   | "skewb-sarah"
@@ -46,6 +52,7 @@ export type AlgSetId =
   | "mega-co"
   | "mega-ep"
   | "mega-cp"
+  | "sq1-cs"
   | "sq1-co"
   | "sq1-eo"
   | "sq1-cp"
@@ -135,6 +142,28 @@ export const ALG_SETS: AlgSetMeta[] = [
     count: 41,
     level: "Intermediate",
     description: "All 41 standard First Two Layers cases for the front-right slot.",
+    diagramMode: "F2L",
+    quizSupported: false,
+  },
+  {
+    id: "adv-f2l",
+    puzzle: "3x3x3",
+    name: "Advanced F2L",
+    shortName: "Adv F2L",
+    count: 54,
+    level: "Advanced",
+    description: "54 rotationless, back-slot, and keyhole F2L tricks for faster lookahead.",
+    diagramMode: "F2L",
+    quizSupported: false,
+  },
+  {
+    id: "cls",
+    puzzle: "3x3x3",
+    name: "CLS",
+    shortName: "CLS",
+    count: 97,
+    level: "Expert",
+    description: "Corner Last Slot — insert the final F2L corner while orienting all LL corners.",
     diagramMode: "F2L",
     quizSupported: false,
   },
@@ -297,6 +326,30 @@ export const ALG_SETS: AlgSetMeta[] = [
     quizSupported: false,
   },
 
+  // 5x5x5
+  {
+    id: "5x5-l2c",
+    puzzle: "5x5x5",
+    name: "5x5 L2C",
+    shortName: "5x5 L2C",
+    count: 18,
+    level: "Intermediate",
+    description: "Last 2 Centers algorithms for 5x5x5 reduction.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+  {
+    id: "5x5-l2e",
+    puzzle: "5x5x5",
+    name: "5x5 L2E",
+    shortName: "5x5 L2E",
+    count: 13,
+    level: "Intermediate",
+    description: "Last 2 Edges (including edge flip parity) for 5x5x5.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
+
   // Pyraminx
   {
     id: "pyra-l3e",
@@ -381,6 +434,17 @@ export const ALG_SETS: AlgSetMeta[] = [
   },
 
   // Square-1
+  {
+    id: "sq1-cs",
+    puzzle: "square1",
+    name: "SQ-1 Cube Shape",
+    shortName: "SQ1 CS",
+    count: 168,
+    level: "Intermediate",
+    description: "All Square-1 Cube Shape (CS) cases to return to cube form.",
+    diagramMode: "NONE",
+    quizSupported: false,
+  },
   {
     id: "sq1-co",
     puzzle: "square1",

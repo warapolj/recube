@@ -48,6 +48,7 @@ export function SolveDetailPage() {
   const [loading, setLoading] = useState(true);
   const [activeStepIdx, setActiveStepIdx] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedSolution, setCopiedSolution] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -102,6 +103,51 @@ export function SolveDetailPage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
+
+  const handleCopySolution = () => {
+    navigator.clipboard?.writeText(solve.reconstruction_raw || "");
+    setCopiedSolution(true);
+    setTimeout(() => setCopiedSolution(false), 1800);
+  };
+
+  // Phase move breakdown for progress-bar statistics (xcross.gg style)
+  const phaseBreakdown = (() => {
+    const order = ["CROSS", "F2L", "OLL", "PLL", "ZBLL", "COLL", "CMLL", "OTHER"];
+    const barColors: Record<string, string> = {
+      CROSS: "bg-sky-400",
+      F2L: "bg-indigo-400",
+      OLL: "bg-amber-400",
+      PLL: "bg-emerald-400",
+      ZBLL: "bg-fuchsia-400",
+      COLL: "bg-pink-400",
+      CMLL: "bg-cyan-400",
+      OTHER: "bg-zinc-400",
+    };
+    const totals = new Map<string, { stm: number; etm: number }>();
+    let grandStm = 0;
+    for (const step of parsed.steps) {
+      if (step.category === "INSPECTION" || step.stm <= 0) continue;
+      const cat = barColors[step.category] ? step.category : "OTHER";
+      const cur = totals.get(cat) ?? { stm: 0, etm: 0 };
+      cur.stm += step.stm;
+      cur.etm += step.etm;
+      totals.set(cat, cur);
+      grandStm += step.stm;
+    }
+    if (grandStm === 0) return [];
+    return order
+      .filter((k) => totals.has(k))
+      .map((k) => {
+        const t = totals.get(k)!;
+        return {
+          category: k,
+          stm: t.stm,
+          etm: t.etm,
+          pct: Math.round((t.stm / grandStm) * 100),
+          barClass: barColors[k] ?? "bg-zinc-400",
+        };
+      });
+  })();
 
   return (
     <div className="space-y-6">
@@ -293,9 +339,18 @@ export function SolveDetailPage() {
 
           {/* Clickable Step-by-Step Lines */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-zinc-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
               <span>Click any step to preview the cube state at that point</span>
-              <span>STM</span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleCopySolution}
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-xs text-zinc-300 transition hover:border-emerald-500/40 hover:text-white"
+                >
+                  <Copy className="h-3 w-3" /> {copiedSolution ? "Copied!" : "Copy Solution"}
+                </button>
+                <span>STM</span>
+              </div>
             </div>
             <div className="space-y-1">
               {parsed.steps.map((step, idx) => {
@@ -345,7 +400,7 @@ export function SolveDetailPage() {
                 {algs.map((a) => (
                   <Link
                     key={a.id}
-                    to={`/algs?category=${encodeURIComponent(a.category)}&case=${encodeURIComponent(a.case_name)}`}
+                    to={`/algs?tab=recon&category=${encodeURIComponent(a.category)}&case=${encodeURIComponent(a.case_name)}`}
                     className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs hover:border-emerald-500/40"
                   >
                     <span className="font-semibold text-emerald-400">{a.case_name}</span>
@@ -357,6 +412,60 @@ export function SolveDetailPage() {
           )}
         </section>
       </div>
+
+      {/* Phase Move Breakdown Progress Bars */}
+      {phaseBreakdown.length > 0 && (
+        <section className="space-y-4 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+              <BarChart3 className="h-4 w-4 text-emerald-400" />
+              Solve Phase Breakdown
+            </h2>
+            <span className="font-mono text-xs text-zinc-400">
+              {parsed.totalStm} STM · {parsed.totalEtm} ETM
+              {solve.tps ? ` · ${solve.tps} TPS` : ""}
+            </span>
+          </div>
+
+          {/* Stacked multi-phase overview bar */}
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-zinc-800/90">
+            {phaseBreakdown.map((p) => (
+              <div
+                key={p.category}
+                title={`${p.category}: ${p.stm} STM (${p.pct}%)`}
+                className={`h-full transition-all ${p.barClass}`}
+                style={{ width: `${Math.max(2, p.pct)}%` }}
+              />
+            ))}
+          </div>
+
+          {/* Per-phase progress bars */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {phaseBreakdown.map((p) => (
+              <div key={p.category} className="space-y-1.5 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                      CATEGORY_COLORS[p.category] ?? "bg-zinc-800 text-zinc-300"
+                    }`}
+                  >
+                    {p.category}
+                  </span>
+                  <span className="font-mono font-bold text-white">
+                    {p.stm} STM <span className="text-zinc-500">({p.pct}%)</span>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className={`h-full rounded-full ${p.barClass}`}
+                    style={{ width: `${Math.max(4, p.pct)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Optional Video & Split Stats Row */}
       {(solve.video_url || solve.stats_json) && (

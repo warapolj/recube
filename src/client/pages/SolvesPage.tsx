@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   ArrowUpDown,
+  Award,
   Calendar,
   GitCompareArrows,
   Globe,
@@ -54,6 +55,7 @@ export function SolvesPage() {
   const solverParam = searchParams.get("solver") ?? "";
   const country = searchParams.get("country") ?? "";
   const method = searchParams.get("method") ?? "";
+  const record = searchParams.get("record") ?? "";
   const q = searchParams.get("q") ?? "";
   const sort = searchParams.get("sort") ?? "date_desc";
   const page = parseInt(searchParams.get("page") ?? "1", 10);
@@ -171,6 +173,7 @@ export function SolvesPage() {
     if (solverParam) params.set("solver", solverParam);
     if (country) params.set("country", country);
     if (method) params.set("method", method);
+    if (record) params.set("record", record);
     if (q) params.set("q", q);
     if (sort) params.set("sort", sort);
     params.set("page", String(page));
@@ -197,7 +200,7 @@ export function SolvesPage() {
       });
 
     return () => controller.abort();
-  }, [event, solverParam, country, method, q, sort, page]);
+  }, [event, solverParam, country, method, record, q, sort, page]);
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -218,7 +221,7 @@ export function SolvesPage() {
   };
 
   const hasActiveFilters = Boolean(
-    event || country || method || q || selectedSolvers.length > 0 || sort !== "date_desc"
+    event || country || method || record || q || selectedSolvers.length > 0 || sort !== "date_desc"
   );
 
   const clearAllFilters = () => {
@@ -311,10 +314,10 @@ export function SolvesPage() {
           )}
         </div>
 
-        {/* Search + Country + Method + Sort */}
+        {/* Search + Record + Country + Method + Sort */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           <form
-            className="relative sm:col-span-2 lg:col-span-4"
+            className="relative sm:col-span-2 lg:col-span-3"
             onSubmit={(e) => {
               e.preventDefault();
               updateParam("q", searchInput.trim());
@@ -329,10 +332,31 @@ export function SolvesPage() {
                 setSearchInput(val);
                 if (val === "" && q !== "") updateParam("q", "");
               }}
-              placeholder="Search solver, competition, scramble, moves..."
+              placeholder="Search solver, comp, scramble..."
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
             />
           </form>
+
+          <div className="lg:col-span-2">
+            <ModernSelect
+              ariaLabel="Filter by record"
+              value={record}
+              onChange={(val) => updateParam("record", val)}
+              icon={<Award className="h-4 w-4 text-amber-400" />}
+              options={[
+                { value: "", label: "All Records" },
+                { value: "ANY", label: "Any Record" },
+                { value: "WR", label: "WR (World)" },
+                { value: "CR", label: "CR (Continental)" },
+                { value: "NR", label: "NR (National)" },
+                { value: "ER", label: "ER (European)" },
+                { value: "AsR", label: "AsR (Asian)" },
+                { value: "NAR", label: "NAR (North America)" },
+                { value: "OcR", label: "OcR (Oceanian)" },
+                { value: "SAR", label: "SAR (South America)" },
+              ]}
+            />
+          </div>
 
           <div className="lg:col-span-3">
             <ModernSelect
@@ -368,17 +392,17 @@ export function SolvesPage() {
             />
           </div>
 
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <ModernSelect
               ariaLabel="Sort solves"
               value={sort}
               onChange={(val) => updateParam("sort", val)}
               icon={<ArrowUpDown className="h-4 w-4" />}
               options={[
-                { value: "date_desc", label: "Newest First" },
-                { value: "time_asc", label: "Fastest Time" },
-                { value: "tps_desc", label: "Highest TPS" },
-                { value: "stm_asc", label: "Lowest Movecount (STM)" },
+                { value: "date_desc", label: "Newest" },
+                { value: "time_asc", label: "Fastest" },
+                { value: "tps_desc", label: "Top TPS" },
+                { value: "stm_asc", label: "Lowest STM" },
               ]}
             />
           </div>

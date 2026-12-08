@@ -93,6 +93,7 @@ solvesRoutes.get("/", async (c) => {
   const solverParam = c.req.query("solver")?.trim() || "";
   const country = c.req.query("country")?.trim().toUpperCase() || "";
   const method = c.req.query("method")?.trim() || "";
+  const record = c.req.query("record")?.trim().toUpperCase() || "";
   const competition = c.req.query("competition")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
   const sort = c.req.query("sort") || "date_desc";
@@ -101,7 +102,7 @@ solvesRoutes.get("/", async (c) => {
   const offset = (page - 1) * limit;
 
   const ver = await getCacheVersion(c.env.CACHE);
-  const kvKey = `api:solves:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${competition}|${q.toLowerCase()}|${sort}|${page}|${limit}`;
+  const kvKey = `api:solves:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${record}|${competition}|${q.toLowerCase()}|${sort}|${page}|${limit}`;
   const cachedResp = await c.env.CACHE.get(kvKey, "json");
   if (cachedResp) {
     c.header("Cache-Control", "public, max-age=60, s-maxage=300");
@@ -144,6 +145,20 @@ solvesRoutes.get("/", async (c) => {
     if (method && exclude !== "method") {
       w.push("LOWER(s.method) = LOWER(?)");
       p.push(method);
+    }
+    if (record) {
+      if (record === "ANY") {
+        w.push(
+          `(LOWER(s.tags) LIKE '%"wr"%' OR LOWER(s.tags) LIKE '%"nr"%' OR LOWER(s.tags) LIKE '%"cr"%' OR LOWER(s.tags) LIKE '%"er"%' OR LOWER(s.tags) LIKE '%"asr"%' OR LOWER(s.tags) LIKE '%"nar"%' OR LOWER(s.tags) LIKE '%"ocr"%' OR LOWER(s.tags) LIKE '%"sar"%' OR LOWER(s.tags) LIKE '%"afr"%')`,
+        );
+      } else if (record === "CR") {
+        w.push(
+          `(LOWER(s.tags) LIKE '%"cr"%' OR LOWER(s.tags) LIKE '%"er"%' OR LOWER(s.tags) LIKE '%"asr"%' OR LOWER(s.tags) LIKE '%"nar"%' OR LOWER(s.tags) LIKE '%"ocr"%' OR LOWER(s.tags) LIKE '%"sar"%' OR LOWER(s.tags) LIKE '%"afr"%')`,
+        );
+      } else {
+        w.push("LOWER(s.tags) LIKE ?");
+        p.push(`%"${record.toLowerCase()}"%`);
+      }
     }
     if (competition) {
       w.push("(s.competition_name LIKE ? OR s.competition_id = ?)");

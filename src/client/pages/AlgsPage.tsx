@@ -108,11 +108,11 @@ export function AlgsPage() {
         eyebrow={
           <>
             <Layers className="h-3.5 w-3.5" />
-            1,517+ Multi-Puzzle &amp; Pro Algorithms
+            1,867+ Multi-Puzzle &amp; Pro Algorithms
           </>
         }
         title="Algorithm Library"
-        subtitle="Browse complete algorithm sets across 7 WCA puzzles (3x3, 2x2, 4x4, Pyraminx, Skewb, Megaminx, Square-1) or explore real algorithms used by top cubers in competition reconstructions."
+        subtitle="Browse complete algorithm sets across 8 WCA puzzles (3x3, 2x2, 4x4, 5x5, Pyraminx, Skewb, Megaminx, Square-1) or explore real algorithms used by top cubers in competition reconstructions."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -155,7 +155,7 @@ export function AlgsPage() {
             {
               id: "standard",
               label: "Standard Algorithms",
-              badge: "1,517",
+              badge: "1,867",
               icon: <BookMarked className="h-4 w-4" />,
             },
             {
