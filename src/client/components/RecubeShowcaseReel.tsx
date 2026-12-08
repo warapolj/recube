@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -21,7 +21,7 @@ interface Scene {
   subtitle: string;
   ctaLabel: string;
   ctaTo: string;
-  accent: string;
+  orbColor: string;
 }
 
 const SCENES: Scene[] = [
@@ -32,7 +32,7 @@ const SCENES: Scene[] = [
     subtitle: "OLL, PLL, F2L, COLL, ZBLS, ZBLL, 2x2 EG, 4x4 Parity, Pyraminx, Skewb, Megaminx & Square-1.",
     ctaLabel: "Explore Algorithms",
     ctaTo: "/algs",
-    accent: "from-emerald-500/20 via-zinc-950 to-teal-950/40",
+    orbColor: "bg-emerald-500/20",
   },
   {
     id: "trainer",
@@ -41,7 +41,7 @@ const SCENES: Scene[] = [
     subtitle: "Randomized setup scrambles, Spacebar & touch timer, Ao5 tracking, and Recognition Quiz.",
     ctaLabel: "Start Training",
     ctaTo: "/trainer",
-    accent: "from-amber-500/20 via-zinc-950 to-orange-950/30",
+    orbColor: "bg-amber-500/20",
   },
   {
     id: "recons",
@@ -50,7 +50,7 @@ const SCENES: Scene[] = [
     subtitle: "Replay competition solves step-by-step, compare identical scrambles, and study real pro alg usage.",
     ctaLabel: "Browse Recons",
     ctaTo: "/recons",
-    accent: "from-sky-500/20 via-zinc-950 to-indigo-950/40",
+    orbColor: "bg-sky-500/20",
   },
   {
     id: "brand",
@@ -59,57 +59,47 @@ const SCENES: Scene[] = [
     subtitle: "100% free, ad-free, and community-driven. Jump in with zero sign-up.",
     ctaLabel: "Get Started Now",
     ctaTo: "/algs",
-    accent: "from-emerald-500/25 via-zinc-950 to-fuchsia-950/30",
+    orbColor: "bg-fuchsia-500/20",
   },
 ];
 
-const SCENE_DURATION_MS = 4800;
-
 export function RecubeShowcaseReel() {
   const [sceneIdx, setSceneIdx] = useState(0);
+  const [runNonce, setRunNonce] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [progress, setProgress] = useState(0);
+  const timerTextRef = useRef<HTMLDivElement>(null);
 
-  // Animated mock timer value for Scene 2
-  const [demoTime, setDemoTime] = useState(0.84);
-
+  // Silky 120fps Stackmat-style timer animation via direct DOM ref (0 React re-renders!)
   useEffect(() => {
-    if (!playing) return;
-    const started = performance.now();
-    const startOffset = (progress / 100) * SCENE_DURATION_MS;
+    if (sceneIdx !== 1 || !playing) return;
     let raf = 0;
+    const targetSec = 0.72;
+    const countDurationMs = 1500;
+    const started = performance.now();
 
     const tick = (now: number) => {
-      const elapsed = startOffset + (now - started);
-      if (elapsed >= SCENE_DURATION_MS) {
-        setSceneIdx((i) => (i + 1) % SCENES.length);
-        setProgress(0);
-        return;
+      const elapsed = now - started;
+      const t = Math.min(1, elapsed / countDurationMs);
+      // Smooth ease-out curve into 0.72s PB
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = (eased * targetSec).toFixed(2);
+      if (timerTextRef.current) {
+        timerTextRef.current.textContent = `${val}s`;
       }
-      setProgress((elapsed / SCENE_DURATION_MS) * 100);
-      raf = requestAnimationFrame(tick);
+      if (t < 1) {
+        raf = requestAnimationFrame(tick);
+      }
     };
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, sceneIdx]);
-
-  useEffect(() => {
-    if (sceneIdx !== 1 || !playing) return;
-    const times = [0.94, 0.86, 0.79, 0.72];
-    let i = 0;
-    const id = window.setInterval(() => {
-      i = (i + 1) % times.length;
-      setDemoTime(times[i]);
-    }, 1100);
-    return () => clearInterval(id);
-  }, [sceneIdx, playing]);
+  }, [sceneIdx, runNonce, playing]);
 
   const scene = SCENES[sceneIdx];
 
   const jumpToScene = (idx: number) => {
     setSceneIdx(idx);
-    setProgress(0);
+    setRunNonce((n) => n + 1);
   };
 
   return (
@@ -126,7 +116,11 @@ export function RecubeShowcaseReel() {
             aria-label={playing ? "Pause reel" : "Play reel"}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-800"
           >
-            {playing ? <Pause className="h-3.5 w-3.5 text-emerald-400" /> : <Play className="h-3.5 w-3.5 text-emerald-400" />}
+            {playing ? (
+              <Pause className="h-3.5 w-3.5 text-emerald-400" />
+            ) : (
+              <Play className="h-3.5 w-3.5 text-emerald-400" />
+            )}
             {playing ? "Pause" : "Play"}
           </button>
           <button
@@ -144,14 +138,24 @@ export function RecubeShowcaseReel() {
         </div>
       </div>
 
-      {/* 16:9 Promo Video Stage */}
-      <div
-        className={`relative overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-br ${scene.accent} p-6 shadow-2xl shadow-black/60 transition-all duration-700 sm:p-10`}
-      >
-        {/* Top Story-style Progress Bars */}
-        <div className="mb-6 grid grid-cols-4 gap-2">
+      {/* 16:9 Promo Video Stage — GPU-only animations, 0 React re-renders per frame */}
+      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/60 sm:p-10">
+        {/* Ambient drifting glow orbs */}
+        <div
+          aria-hidden="true"
+          className={`reel-orb pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full blur-3xl transition-colors duration-700 ${scene.orbColor}`}
+        />
+        <div
+          aria-hidden="true"
+          className="reel-orb pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl"
+          style={{ animationDelay: "-4s" }}
+        />
+
+        {/* Top Story-style Progress Bars (pure CSS scaleX animation, 60/120fps) */}
+        <div className="relative z-10 mb-6 grid grid-cols-4 gap-2">
           {SCENES.map((s, idx) => {
-            const fillPct = idx < sceneIdx ? 100 : idx === sceneIdx ? progress : 0;
+            const isPast = idx < sceneIdx;
+            const isCurrent = idx === sceneIdx;
             return (
               <button
                 key={s.id}
@@ -161,28 +165,50 @@ export function RecubeShowcaseReel() {
                 className="group py-1 text-left"
               >
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800/90">
-                  <div
-                    className="h-full rounded-full bg-emerald-400 transition-[width] duration-75"
-                    style={{ width: `${fillPct}%` }}
-                  />
+                  {isPast ? (
+                    <div className="h-full w-full rounded-full bg-emerald-400" />
+                  ) : isCurrent ? (
+                    <div
+                      key={`${sceneIdx}-${runNonce}`}
+                      onAnimationEnd={() => setSceneIdx((i) => (i + 1) % SCENES.length)}
+                      className="reel-progress-fill h-full w-full rounded-full bg-emerald-400"
+                      style={{ animationPlayState: playing ? "running" : "paused" }}
+                    />
+                  ) : (
+                    <div className="h-full w-0 rounded-full bg-emerald-400" />
+                  )}
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Scene Content */}
-        <div className="grid min-h-[260px] grid-cols-1 items-center gap-8 lg:grid-cols-12">
+        {/* Scene Content (keyed by sceneIdx+runNonce for silky staggered entrance) */}
+        <div
+          key={`${scene.id}-${runNonce}`}
+          className="relative z-10 grid min-h-[260px] grid-cols-1 items-center gap-8 lg:grid-cols-12"
+        >
           {/* Left: Kinetic Ad Copy */}
           <div className="space-y-4 lg:col-span-6">
-            <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-emerald-300">
+            <span
+              className="reel-enter inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-emerald-300"
+              style={{ animationDelay: "0ms" }}
+            >
               {scene.tag}
             </span>
-            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+            <h2
+              className="reel-enter text-2xl font-extrabold tracking-tight text-white sm:text-4xl"
+              style={{ animationDelay: "70ms" }}
+            >
               {scene.title}
             </h2>
-            <p className="text-sm leading-relaxed text-zinc-300 sm:text-base">{scene.subtitle}</p>
-            <div className="pt-1">
+            <p
+              className="reel-enter text-sm leading-relaxed text-zinc-300 sm:text-base"
+              style={{ animationDelay: "140ms" }}
+            >
+              {scene.subtitle}
+            </p>
+            <div className="reel-enter pt-1" style={{ animationDelay: "210ms" }}>
               <Link
                 to={scene.ctaTo}
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
@@ -201,10 +227,11 @@ export function RecubeShowcaseReel() {
                   { name: "T Perm", alg: "R U R' U' R' F R2 U' R' U' R U R' F'", mode: "PLL" as const },
                   { name: "OLL 27", alg: "R U R' U R U2 R'", mode: "OLL" as const },
                   { name: "F2L 1", alg: "U R U' R'", mode: "F2L" as const },
-                ].map((card) => (
+                ].map((card, i) => (
                   <div
                     key={card.name}
-                    className="flex flex-col items-center rounded-2xl border border-zinc-800 bg-zinc-950/85 p-3 text-center shadow-lg"
+                    className="reel-card flex flex-col items-center rounded-2xl border border-zinc-800 bg-zinc-950/85 p-3 text-center shadow-lg"
+                    style={{ animationDelay: `${100 + i * 90}ms` }}
                   >
                     <div className="h-16 w-16 sm:h-20 sm:w-20">
                       <LastLayerDiagram alg={card.alg} mode={card.mode} className="h-full w-full" />
@@ -215,7 +242,10 @@ export function RecubeShowcaseReel() {
                     </div>
                   </div>
                 ))}
-                <div className="col-span-3 flex flex-wrap items-center justify-center gap-2 pt-1">
+                <div
+                  className="reel-enter col-span-3 flex flex-wrap items-center justify-center gap-2 pt-1"
+                  style={{ animationDelay: "360ms" }}
+                >
                   {["event-333", "event-222", "event-444", "event-pyram", "event-skewb", "event-minx", "event-sq1"].map(
                     (cls) => (
                       <span
@@ -231,7 +261,10 @@ export function RecubeShowcaseReel() {
             )}
 
             {scene.id === "trainer" && (
-              <div className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-5 shadow-xl">
+              <div
+                className="reel-card space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-5 shadow-xl"
+                style={{ animationDelay: "100ms" }}
+              >
                 <div className="flex items-center justify-between text-xs text-zinc-400">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
                     <Timer className="h-3.5 w-3.5" />
@@ -242,8 +275,11 @@ export function RecubeShowcaseReel() {
                   </span>
                 </div>
                 <div className="py-3 text-center">
-                  <div className="font-mono text-5xl font-extrabold tabular-nums text-emerald-400 sm:text-6xl">
-                    {demoTime.toFixed(2)}s
+                  <div
+                    ref={timerTextRef}
+                    className="font-mono text-5xl font-extrabold tabular-nums text-emerald-400 sm:text-6xl"
+                  >
+                    0.72s
                   </div>
                   <div className="mt-1.5 font-mono text-xs text-zinc-400">
                     Jb Perm · R U R&apos; F&apos; R U R&apos; U&apos; R&apos; F R2 U&apos; R&apos;
@@ -258,7 +294,10 @@ export function RecubeShowcaseReel() {
             )}
 
             {scene.id === "recons" && (
-              <div className="space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-5 shadow-xl">
+              <div
+                className="reel-card space-y-2.5 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-5 shadow-xl"
+                style={{ animationDelay: "100ms" }}
+              >
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                     <Trophy className="h-4 w-4 text-amber-400" />
@@ -274,10 +313,11 @@ export function RecubeShowcaseReel() {
                     { tag: "F2L", moves: "U R U' R' · L' U L · y' R U R'", color: "text-indigo-300 bg-indigo-500/15" },
                     { tag: "OLL 27", moves: "R U R' U R U2 R'", color: "text-amber-300 bg-amber-500/15" },
                     { tag: "T PERM", moves: "R U R' U' R' F R2 U' R' U' R U R' F'", color: "text-emerald-300 bg-emerald-500/15" },
-                  ].map((step) => (
+                  ].map((step, i) => (
                     <div
                       key={step.tag}
-                      className="flex items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/70 px-3 py-1.5"
+                      className="reel-enter flex items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-900/70 px-3 py-1.5"
+                      style={{ animationDelay: `${160 + i * 80}ms` }}
                     >
                       <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${step.color}`}>
                         {step.tag}
@@ -290,7 +330,10 @@ export function RecubeShowcaseReel() {
             )}
 
             {scene.id === "brand" && (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-950/85 p-8 text-center shadow-xl">
+              <div
+                className="reel-card flex flex-col items-center justify-center rounded-2xl border border-emerald-500/30 bg-zinc-950/85 p-8 text-center shadow-xl"
+                style={{ animationDelay: "100ms" }}
+              >
                 <img
                   src="/favicon.svg"
                   alt=""
