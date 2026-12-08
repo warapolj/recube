@@ -87,21 +87,31 @@ describe("TwistyCube custom Recube 3D player", () => {
     expect(latest.alg).toBe("R U R' U'");
     expect(latest.controlPanel).toBe("none"); // uses Recube's custom dark-mode bar
 
-    // Toggle 3D -> 2D
+    // Toggle 3D -> 2D (renders our custom ModernCube2D net for 3x3x3)
     fireEvent.click(btn2d);
     await waitFor(() => {
-      expect(latest.visualization).toBe("2D");
+      expect(document.querySelector('[data-modern-cube-2d="3x3x3"]')).not.toBeNull();
     });
 
+    // Step forward works on ModernCube2D
+    fireEvent.click(screen.getByRole("button", { name: /^Step forward$/i }));
+
+    // Toggle back 2D -> 3D (in jsdom without WebGL, falls back to TwistyPlayer)
+    fireEvent.click(screen.getByRole("button", { name: /^3D view$/i }));
+    await waitFor(() => {
+      expect(document.querySelector("twisty-player")).not.toBeNull();
+    });
+
+    const latestAfterToggle = createdPlayers[createdPlayers.length - 1];
     // Press Play
     fireEvent.click(screen.getByRole("button", { name: /^Play$/i }));
-    expect(latest.playCalled).toBe(1);
+    expect(latestAfterToggle.playCalled).toBe(1);
 
     // Change speed via ModernSelect dropdown
     fireEvent.click(speedTrigger);
     fireEvent.click(screen.getByRole("option", { name: "2.0x" }));
     await waitFor(() => {
-      expect(latest.tempoScale).toBe(2);
+      expect(latestAfterToggle.tempoScale).toBe(2);
     });
   });
 

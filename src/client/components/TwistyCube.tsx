@@ -15,6 +15,7 @@ import {
 import * as THREE from "three";
 import { ModernSelect } from "./ModernSelect";
 import { ModernCube3D, type ModernCube3DHandle } from "./ModernCube3D";
+import { ModernCube2D } from "./ModernCube2D";
 
 interface TwistyPlayerInstance extends HTMLElement {
   puzzle: string;
@@ -228,6 +229,8 @@ export function TwistyCube({
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const useModern3D = puzzle === "3x3x3" && vizMode === "3D" && isWebGLSupported();
+  const useModern2D = puzzle === "3x3x3" && vizMode === "2D";
+  const useModernPlayer = useModern3D || useModern2D;
 
   useEffect(() => {
     setVizMode(visualization);
@@ -245,9 +248,9 @@ export function TwistyCube({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  // Mount / update cubing.js TwistyPlayer when NOT using our custom ModernCube3D
+  // Mount / update cubing.js TwistyPlayer when NOT using our custom ModernCube3D / ModernCube2D
   useEffect(() => {
-    if (useModern3D) {
+    if (useModernPlayer) {
       playerRef.current = null;
       if (containerRef.current) containerRef.current.innerHTML = "";
       return;
@@ -328,7 +331,7 @@ export function TwistyCube({
     return () => {
       cancelled = true;
     };
-  }, [useModern3D, puzzle, setupAlg, alg, vizMode, setupAnchor, background, speed, jumpToEnd]);
+  }, [useModernPlayer, puzzle, setupAlg, alg, vizMode, setupAnchor, background, speed, jumpToEnd]);
 
   // Clean up element ref on unmount so StrictMode / remounts start cleanly
   useEffect(() => {
@@ -361,7 +364,7 @@ export function TwistyCube({
 
   const handleTogglePlay = () => {
     if (!hasAlg) return;
-    if (useModern3D) {
+    if (useModernPlayer) {
       modernRef.current?.togglePlay();
       return;
     }
@@ -377,7 +380,7 @@ export function TwistyCube({
   };
 
   const handleJumpStart = () => {
-    if (useModern3D) {
+    if (useModernPlayer) {
       modernRef.current?.jumpToStart();
       return;
     }
@@ -388,7 +391,7 @@ export function TwistyCube({
   };
 
   const handleJumpEnd = () => {
-    if (useModern3D) {
+    if (useModernPlayer) {
       modernRef.current?.jumpToEnd();
       return;
     }
@@ -400,7 +403,7 @@ export function TwistyCube({
 
   const handleStep = (direction: 1 | -1) => {
     if (!hasAlg) return;
-    if (useModern3D) {
+    if (useModernPlayer) {
       modernRef.current?.step(direction);
       return;
     }
@@ -414,7 +417,7 @@ export function TwistyCube({
 
   const handleScrub = (val: number) => {
     if (!hasAlg) return;
-    if (useModern3D) {
+    if (useModernPlayer) {
       modernRef.current?.seek(val);
       return;
     }
@@ -500,17 +503,29 @@ export function TwistyCube({
 
       {/* 3D / 2D Stage with subtle ambient studio vignette */}
       <div className="relative min-h-[210px] flex-1 w-full overflow-hidden bg-[radial-gradient(circle_at_50%_45%,rgba(16,185,129,0.09),transparent_68%)]">
-        {useModern3D ? (
-          <div key="modern-3d-stage" className="absolute inset-0">
-            <ModernCube3D
-              ref={modernRef}
-              setupAlg={setupAlg}
-              alg={alg}
-              setupAnchor={setupAnchor}
-              tempoScale={parseFloat(speed)}
-              jumpToEnd={jumpToEnd}
-              onTimelineChange={handleModernTimeline}
-            />
+        {useModernPlayer ? (
+          <div key={useModern3D ? "modern-3d-stage" : "modern-2d-stage"} className="absolute inset-0">
+            {useModern3D ? (
+              <ModernCube3D
+                ref={modernRef}
+                setupAlg={setupAlg}
+                alg={alg}
+                setupAnchor={setupAnchor}
+                tempoScale={parseFloat(speed)}
+                jumpToEnd={jumpToEnd}
+                onTimelineChange={handleModernTimeline}
+              />
+            ) : (
+              <ModernCube2D
+                ref={modernRef}
+                setupAlg={setupAlg}
+                alg={alg}
+                setupAnchor={setupAnchor}
+                tempoScale={parseFloat(speed)}
+                jumpToEnd={jumpToEnd}
+                onTimelineChange={handleModernTimeline}
+              />
+            )}
             {showControls && (
               <div className="pointer-events-auto absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-zinc-950/80 p-0.5 backdrop-blur-xs">
                 <button
