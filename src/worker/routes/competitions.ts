@@ -161,6 +161,10 @@ competitionsRoutes.get("/", async (c) => {
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "36", 10)));
   const offset = (page - 1) * limit;
 
+  const kvKey = `api:comps:v1:${type}|${q}|${sort}|${page}|${limit}`;
+  const cachedResp = await c.env.CACHE.get(kvKey, "json");
+  if (cachedResp) return c.json(cachedResp);
+
   const baseCte = `
     WITH grouped AS (
       SELECT
@@ -222,7 +226,7 @@ competitionsRoutes.get("/", async (c) => {
       .all<CompetitionSummaryRow>(),
   ]);
 
-  return c.json({
+  const payload = {
     items: itemsRes.results,
     total: totalRow?.total ?? 0,
     page,
@@ -232,7 +236,9 @@ competitionsRoutes.get("/", async (c) => {
       official: countsRow?.official_count ?? 0,
       non_official: countsRow?.non_official_count ?? 0,
     },
-  });
+  };
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 });
+  return c.json(payload);
 });
 
 competitionsRoutes.get("/:key", async (c) => {

@@ -88,6 +88,13 @@ solvesRoutes.get("/", async (c) => {
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = (page - 1) * limit;
 
+  // Serve cached response from KV to stay well within Cloudflare D1 Free Tier (5M rows read/day)
+  const kvKey = `api:solves:v1:${event}|${solverParam}|${country}|${method}|${competition}|${q}|${sort}|${page}|${limit}`;
+  const cachedResp = await c.env.CACHE.get(kvKey, "json");
+  if (cachedResp) {
+    return c.json(cachedResp);
+  }
+
   const solversList = solverParam
     ? solverParam
         .split(",")
@@ -250,7 +257,7 @@ solvesRoutes.get("/", async (c) => {
       .first<{ count: number }>(),
   ]);
 
-  return c.json({
+  const payload = {
     items: rows.results,
     total: countRow?.total ?? 0,
     total_solvers: totalSolversRow?.count ?? solversFacet.results.length,
@@ -262,7 +269,10 @@ solvesRoutes.get("/", async (c) => {
       solvers: solversFacet.results,
       countries: countriesFacet.results,
     },
-  });
+  };
+
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 }); // 30 min KV cache
+  return c.json(payload);
 });
 
 solvesRoutes.get("/:id", async (c) => {

@@ -10,6 +10,10 @@ algsRoutes.get("/", async (c) => {
   const event = c.req.query("event")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
 
+  const kvKey = `api:algs:v1:${category}|${solver}|${event}|${q}`;
+  const cachedResp = await c.env.CACHE.get(kvKey, "json");
+  if (cachedResp) return c.json(cachedResp);
+
   const where: string[] = [];
   const params: unknown[] = [];
 
@@ -95,10 +99,12 @@ algsRoutes.get("/", async (c) => {
     };
   });
 
-  return c.json({
+  const payload = {
     categories: categoriesRes.results,
     items,
-  });
+  };
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+  return c.json(payload);
 });
 
 algsRoutes.get("/:category/:caseName", async (c) => {

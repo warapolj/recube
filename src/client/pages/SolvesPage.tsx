@@ -48,6 +48,7 @@ export function SolvesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<SolvesResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const event = searchParams.get("event") ?? "";
   const solverParam = searchParams.get("solver") ?? "";
@@ -175,13 +176,24 @@ export function SolvesPage() {
     params.set("page", String(page));
 
     fetch(`/api/solves?${params.toString()}`, { signal: controller.signal })
-      .then((r) => r.json() as Promise<SolvesResponse>)
+      .then(async (r) => {
+        const json = (await r.json()) as SolvesResponse & { error?: string; detail?: string };
+        if (!r.ok || !Array.isArray(json.items)) {
+          throw new Error(json.detail || json.error || `Request failed (${r.status})`);
+        }
+        return json;
+      })
       .then((res) => {
+        setApiError(null);
         setData(res);
         setLoading(false);
       })
       .catch((err) => {
-        if (err.name !== "AbortError") setLoading(false);
+        if (err.name !== "AbortError") {
+          setApiError(err instanceof Error ? err.message : String(err));
+          setData(null);
+          setLoading(false);
+        }
       });
 
     return () => controller.abort();
@@ -504,6 +516,20 @@ export function SolvesPage() {
         {loading ? (
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30">
             <CubeLoader label="Loading reconstructions..." />
+          </div>
+        ) : apiError ? (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-center">
+            <p className="text-sm font-semibold text-amber-300">
+              {apiError.includes("row read limit")
+                ? "Cloudflare D1 Free Tier daily row read limit reached"
+                : "Failed to load reconstructions"}
+            </p>
+            <p className="mt-1.5 text-xs text-zinc-300">{apiError}</p>
+            {apiError.includes("row read limit") && (
+              <p className="mt-2 text-xs text-zinc-400">
+                โควต้าอ่านข้อมูลฟรีของ Cloudflare D1 (5M rows/วัน) จะรีเซ็ตอัตโนมัติเวลา 07:00 น. (00:00 UTC) ครับ — เราได้เพิ่ม KV Cache ไว้แล้วเพื่อลดการอ่าน D1 ลงกว่า 95%
+              </p>
+            )}
           </div>
         ) : !data || data.items.length === 0 ? (
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 px-4 py-14 text-center text-sm text-zinc-400">
