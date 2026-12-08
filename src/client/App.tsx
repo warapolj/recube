@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { Navbar } from "./components/Navbar";
 import { SolvesPage } from "./pages/SolvesPage";
 import { SolveDetailPage } from "./pages/SolveDetailPage";
@@ -8,6 +8,7 @@ import { ScrambleDetailPage } from "./pages/ScrambleDetailPage";
 import { AlgsPage } from "./pages/AlgsPage";
 import { CompetitionsPage } from "./pages/CompetitionsPage";
 import { CompetitionDetailPage } from "./pages/CompetitionDetailPage";
+import { AboutPage } from "./pages/AboutPage";
 
 export function App() {
   return (
@@ -24,16 +25,29 @@ export function App() {
             <Route path="/algs" element={<AlgsPage />} />
             <Route path="/competitions" element={<CompetitionsPage />} />
             <Route path="/competition/:key" element={<CompetitionDetailPage />} />
+            <Route path="/about" element={<AboutPage />} />
           </Routes>
         </main>
         <footer className="border-t border-zinc-900 py-6 text-center text-xs text-zinc-500">
-          <div className="mx-auto max-w-7xl px-4">
-            recube — Open-source speedcubing reconstructions &amp; algorithm explorer on Cloudflare Workers + D1.
-            Historical reconstructions credited to{" "}
-            <a href="https://reco.nz" target="_blank" rel="noreferrer" className="text-zinc-400 underline hover:text-emerald-400">
-              reco.nz
-            </a>{" "}
-            &amp; community reconstructors.
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4">
+            <span>
+              recube — Open-source speedcubing study &amp; algorithm explorer. Credits to{" "}
+              <a href="https://reco.nz" target="_blank" rel="noreferrer" className="text-zinc-400 underline hover:text-emerald-400">
+                reco.nz
+              </a>{" "}
+              &amp;{" "}
+              <a href="https://www.worldcubeassociation.org" target="_blank" rel="noreferrer" className="text-zinc-400 underline hover:text-emerald-400">
+                WCA
+              </a>
+              .
+            </span>
+            <span className="text-zinc-700">·</span>
+            <Link to="/about" className="text-zinc-400 underline hover:text-emerald-400">
+              About &amp; Credits
+            </Link>
+            <a href="mailto:warapolj.dev@gmail.com" className="text-zinc-400 underline hover:text-emerald-400">
+              Contact
+            </a>
           </div>
         </footer>
       </div>
