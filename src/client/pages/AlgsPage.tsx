@@ -320,15 +320,13 @@ function StandardAlgsView({
           <>
             <div className="flex items-start justify-between gap-4 border-b border-zinc-800/90 bg-zinc-900/80 p-5">
               <div className="flex items-center gap-3.5">
-                {selectedCase.diagramMode !== "F2L" && (
-                  <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                    <LastLayerDiagram
-                      alg={selectedCase.algs[0]}
-                      mode={selectedCase.diagramMode === "OLL" ? "OLL" : "PLL"}
-                      className="h-full w-full"
-                    />
-                  </div>
-                )}
+                <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  <LastLayerDiagram
+                    alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
+                    mode={selectedCase.diagramMode}
+                    className="h-full w-full"
+                  />
+                </div>
                 <div>
                   <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
                     {setMeta.name} · {selectedCase.group}
@@ -483,15 +481,13 @@ function StandardAlgsView({
                 onClick={() => setSelectedCase(c)}
                 className="flex gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-3.5 text-left transition hover:border-zinc-700 hover:bg-zinc-900/70"
               >
-                {c.diagramMode !== "F2L" && (
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                    <LastLayerDiagram
-                      alg={c.algs[0]}
-                      mode={c.diagramMode === "OLL" ? "OLL" : "PLL"}
-                      className="h-full w-full"
-                    />
-                  </div>
-                )}
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  <LastLayerDiagram
+                    alg={c.algs[0]}
+                    mode={c.diagramMode}
+                    className="h-full w-full"
+                  />
+                </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-semibold text-white">{c.name}</span>
@@ -851,9 +847,10 @@ function ReconAlgsView() {
           <div
             role="dialog"
             aria-modal="true"
+            data-modal-open="true"
             aria-label={`All solvers using ${solversModal.alg}`}
             onClick={() => setSolversModal(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/75 p-4 backdrop-blur-xs"
           >
             <div
               onClick={(e) => e.stopPropagation()}

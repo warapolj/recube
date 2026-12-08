@@ -464,15 +464,13 @@ export function TrainerPage() {
                                   onClick={() => toggleCaseId(c.id)}
                                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                                 >
-                                  {c.diagramMode !== "F2L" && (
-                                    <div className="h-10 w-10 shrink-0 rounded bg-zinc-950 p-0.5">
-                                      <LastLayerDiagram
-                                        alg={c.algs[0]}
-                                        mode={c.diagramMode === "OLL" ? "OLL" : "PLL"}
-                                        className="h-full w-full"
-                                      />
-                                    </div>
-                                  )}
+                                  <div className="h-10 w-10 shrink-0 rounded bg-zinc-950 p-0.5">
+                                    <LastLayerDiagram
+                                      alg={c.algs[0]}
+                                      mode={c.diagramMode}
+                                      className="h-full w-full"
+                                    />
+                                  </div>
                                   <div className="min-w-0 flex-1">
                                     <div className="truncate text-xs font-semibold text-white">{c.name}</div>
                                     <div className="truncate font-mono text-[10px] text-zinc-400">
@@ -624,15 +622,13 @@ export function TrainerPage() {
                   {showHint && currentCase && (
                     <div className="mt-3 space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        {currentCase.diagramMode !== "F2L" && (
-                          <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
-                            <LastLayerDiagram
-                              alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
-                              mode={currentCase.diagramMode === "OLL" ? "OLL" : "PLL"}
-                              className="h-full w-full"
-                            />
-                          </div>
-                        )}
+                        <div className="h-16 w-16 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 p-1">
+                          <LastLayerDiagram
+                            alg={currentCase.algs[activeAlgIdx] ?? currentCase.algs[0]}
+                            mode={currentCase.diagramMode}
+                            className="h-full w-full"
+                          />
+                        </div>
                         <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-white">{currentCase.name}</span>
@@ -1259,15 +1255,13 @@ function MyAlgSheetTab({
                 key={entry.id}
                 className="flex gap-3.5 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4"
               >
-                {entry.diagramMode !== "F2L" && (
-                  <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                    <LastLayerDiagram
-                      alg={entry.alg}
-                      mode={entry.diagramMode === "OLL" ? "OLL" : "PLL"}
-                      className="h-full w-full"
-                    />
-                  </div>
-                )}
+                <div className="h-16 w-16 shrink-0 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+                  <LastLayerDiagram
+                    alg={entry.alg}
+                    mode={entry.diagramMode}
+                    className="h-full w-full"
+                  />
+                </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">

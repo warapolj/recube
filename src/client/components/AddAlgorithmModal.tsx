@@ -61,9 +61,10 @@ export function AddAlgorithmModal({
     <div
       role="dialog"
       aria-modal="true"
+      data-modal-open="true"
       aria-label="Add Public Algorithm"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/75 p-4 backdrop-blur-xs"
     >
       <div
         onClick={(e) => e.stopPropagation()}
