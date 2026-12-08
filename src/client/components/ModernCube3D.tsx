@@ -17,6 +17,7 @@ export interface ModernCube3DHandle {
   jumpToEnd: () => void;
   step: (direction: 1 | -1) => void;
   seek: (timelinePos: number) => void;
+  zoomBy: (delta: number) => void;
   resetCamera: () => void;
 }
 
@@ -35,20 +36,22 @@ export interface ModernCube3DProps {
   }) => void;
 }
 
-// Modern GAN / MoYu UV-Coated Speedcube Color Palette
+// Rich, High-Contrast GAN / MoYu Speedcube Color Palette (vivid under ACES Filmic lighting)
 const FACE_COLORS = {
-  U: 0xf8fafc, // Pearl White
-  D: 0xfacc15, // Vibrant Speedcube Yellow
-  F: 0x22c55e, // GAN Emerald Green
-  B: 0x2563eb, // Deep Cobalt Blue
-  R: 0xef4444, // Vivid Crimson Red
-  L: 0xf97316, // Bright Tangerine Orange
+  U: 0xf1f5f9, // Crisp Pure White
+  D: 0xf5c400, // Rich Speedcube Yellow
+  F: 0x00b84c, // Vivid Emerald Green
+  B: 0x0052e0, // Deep Cobalt Blue
+  R: 0xd91c1c, // Saturated Crimson Red
+  L: 0xff5e00, // Bright Speedcube Orange
 } as const;
 
-const CORE_COLOR = 0x13161d; // Dark Obsidian Magnetic Core
+const CORE_COLOR = 0x111318; // Deep Obsidian Magnetic Core
 const DEFAULT_AZIMUTH = (33 * Math.PI) / 180;
 const DEFAULT_ELEVATION = (26 * Math.PI) / 180;
-const BASE_CAMERA_DISTANCE = 7.25;
+const DEFAULT_CAMERA_DISTANCE = 9.2;
+const MIN_CAMERA_DISTANCE = 5.2;
+const MAX_CAMERA_DISTANCE = 15.0;
 
 function createRoundedTileGeometry(size = 0.85, radius = 0.16, depth = 0.022): THREE.ExtrudeGeometry {
   const half = size / 2;
@@ -140,6 +143,8 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     elevation: DEFAULT_ELEVATION,
     targetAzimuth: DEFAULT_AZIMUTH,
     targetElevation: DEFAULT_ELEVATION,
+    distance: DEFAULT_CAMERA_DISTANCE,
+    targetDistance: DEFAULT_CAMERA_DISTANCE,
     needsCubeUpdate: true,
   });
 
@@ -245,10 +250,18 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
         st.needsCubeUpdate = true;
         emitTimeline();
       },
+      zoomBy(delta: number) {
+        const st = stateRef.current;
+        st.targetDistance = Math.max(
+          MIN_CAMERA_DISTANCE,
+          Math.min(MAX_CAMERA_DISTANCE, st.targetDistance + delta),
+        );
+      },
       resetCamera() {
         const st = stateRef.current;
         st.targetAzimuth = DEFAULT_AZIMUTH;
         st.targetElevation = DEFAULT_ELEVATION;
+        st.targetDistance = DEFAULT_CAMERA_DISTANCE;
       },
     }),
     [],
@@ -271,7 +284,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.96;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const canvas = renderer.domElement;
@@ -293,19 +306,19 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     roomEnv.dispose();
     pmrem.dispose();
 
-    // Balanced 3-Point Studio Lighting
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x18181b, 0.75);
+    // Balanced 3-Point Studio Lighting (tuned to preserve rich, saturated sticker colors)
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x18181b, 0.38);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
     keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.5);
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.25);
     fillLight.position.set(-6, 2, 4);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x34d399, 0.45);
+    const rimLight = new THREE.DirectionalLight(0x34d399, 0.28);
     rimLight.position.set(-4, -5, -6);
     scene.add(rimLight);
 
@@ -324,61 +337,24 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       metalness: 0.08,
     });
 
+    const makeFaceMaterial = (color: number) =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.24,
+        metalness: 0.0,
+        clearcoat: 0.75,
+        clearcoatRoughness: 0.14,
+        reflectivity: 0.75,
+        envMapIntensity: 0.42,
+      });
+
     const faceMaterials: Record<keyof typeof FACE_COLORS, THREE.MeshPhysicalMaterial> = {
-      U: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.U,
-        roughness: 0.15,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
-      D: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.D,
-        roughness: 0.16,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
-      F: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.F,
-        roughness: 0.16,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
-      B: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.B,
-        roughness: 0.16,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
-      R: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.R,
-        roughness: 0.16,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
-      L: new THREE.MeshPhysicalMaterial({
-        color: FACE_COLORS.L,
-        roughness: 0.16,
-        metalness: 0.01,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        reflectivity: 0.9,
-        envMapIntensity: 0.85,
-      }),
+      U: makeFaceMaterial(FACE_COLORS.U),
+      D: makeFaceMaterial(FACE_COLORS.D),
+      F: makeFaceMaterial(FACE_COLORS.F),
+      B: makeFaceMaterial(FACE_COLORS.B),
+      R: makeFaceMaterial(FACE_COLORS.R),
+      L: makeFaceMaterial(FACE_COLORS.L),
     };
 
     const cubies: CubieData[] = [];
@@ -506,25 +482,43 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     const ro = new ResizeObserver(syncSize);
     ro.observe(host);
 
-    // Pointer Orbit Controls
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
+    // Pointer Orbit + Pinch-to-Zoom + Wheel Zoom Controls
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let lastPinchDist: number | null = null;
+
+    const getPinchDistance = () => {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return null;
+      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    };
 
     const onPointerDown = (e: PointerEvent) => {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      lastPinchDist = getPinchDistance();
       canvas.style.cursor = "grabbing";
       canvas.setPointerCapture(e.pointerId);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      const prev = activePointers.get(e.pointerId);
+      if (!prev) return;
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
       const st = stateRef.current;
+      if (activePointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (dist !== null && lastPinchDist !== null) {
+          const delta = (lastPinchDist - dist) * 0.025;
+          st.targetDistance = Math.max(
+            MIN_CAMERA_DISTANCE,
+            Math.min(MAX_CAMERA_DISTANCE, st.targetDistance + delta),
+          );
+        }
+        lastPinchDist = dist;
+        return;
+      }
+
       st.targetAzimuth -= dx * 0.011;
       st.targetElevation = Math.max(
         -Math.PI / 2 + 0.08,
@@ -532,23 +526,37 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       );
     };
     const onPointerUp = (e: PointerEvent) => {
-      dragging = false;
-      canvas.style.cursor = "grab";
+      activePointers.delete(e.pointerId);
+      lastPinchDist = getPinchDistance();
+      if (activePointers.size === 0) {
+        canvas.style.cursor = "grab";
+      }
       try {
         canvas.releasePointerCapture(e.pointerId);
       } catch {
         // ignore
       }
     };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const st = stateRef.current;
+      const step = Math.sign(e.deltaY) * Math.min(1.2, Math.max(0.35, Math.abs(e.deltaY) * 0.008));
+      st.targetDistance = Math.max(
+        MIN_CAMERA_DISTANCE,
+        Math.min(MAX_CAMERA_DISTANCE, st.targetDistance + step),
+      );
+    };
     const onDoubleClick = () => {
       stateRef.current.targetAzimuth = DEFAULT_AZIMUTH;
       stateRef.current.targetElevation = DEFAULT_ELEVATION;
+      stateRef.current.targetDistance = DEFAULT_CAMERA_DISTANCE;
     };
 
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("dblclick", onDoubleClick);
 
     // Animation loop
@@ -611,14 +619,15 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
         st.needsCubeUpdate = false;
       }
 
-      // Smooth damped camera orbit
+      // Smooth damped camera orbit & zoom
       const damp = 1 - Math.exp(-14 * dtSec);
       st.azimuth += (st.targetAzimuth - st.azimuth) * damp;
       st.elevation += (st.targetElevation - st.elevation) * damp;
+      st.distance += (st.targetDistance - st.distance) * damp;
 
       const cosEl = Math.cos(st.elevation);
       const aspectBoost = camera.aspect < 1 ? 1 / Math.max(0.65, camera.aspect) : 1;
-      const dist = BASE_CAMERA_DISTANCE * aspectBoost;
+      const dist = st.distance * aspectBoost;
       camera.position.set(
         dist * cosEl * Math.sin(st.azimuth),
         dist * Math.sin(st.elevation),
@@ -638,6 +647,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
+      canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("dblclick", onDoubleClick);
 
       bodyGeom.dispose();

@@ -6,8 +6,11 @@ import {
   Minimize2,
   Pause,
   Play,
+  RotateCcw,
   SkipBack,
   SkipForward,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import * as THREE from "three";
 import { ModernSelect } from "./ModernSelect";
@@ -508,6 +511,37 @@ export function TwistyCube({
               jumpToEnd={jumpToEnd}
               onTimelineChange={handleModernTimeline}
             />
+            {showControls && (
+              <div className="pointer-events-auto absolute bottom-2.5 right-2.5 flex items-center gap-1 rounded-lg border border-zinc-800/90 bg-zinc-950/80 p-0.5 backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() => modernRef.current?.zoomBy(1.1)}
+                  title="Zoom out"
+                  aria-label="Zoom out"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => modernRef.current?.zoomBy(-1.1)}
+                  title="Zoom in"
+                  aria-label="Zoom in"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => modernRef.current?.resetCamera()}
+                  title="Reset view"
+                  aria-label="Reset view"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div key="twisty-fallback-stage" ref={containerRef} className="absolute inset-0" />
