@@ -127,10 +127,10 @@ solvesRoutes.get("/", async (c) => {
     }
     if (q) {
       w.push(
-        "(s.solver_name LIKE ? OR s.competition_name LIKE ? OR sc.scramble_text LIKE ? OR s.reconstruction_raw LIKE ? OR s.reconstructor LIKE ?)"
+        "(s.solver_name LIKE ? OR s.solver_wca_id LIKE ? OR s.competition_name LIKE ? OR sc.scramble_text LIKE ? OR s.reconstruction_raw LIKE ? OR s.reconstructor LIKE ?)"
       );
       const like = `%${q}%`;
-      p.push(like, like, like, like, like);
+      p.push(like, like, like, like, like, like);
     }
 
     return {

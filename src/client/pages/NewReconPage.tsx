@@ -291,7 +291,7 @@ export function NewReconPage() {
                     setSolverName(e.target.value);
                     setSolverWcaId("");
                   }}
-                  placeholder="Type cuber name..."
+                  placeholder="Type cuber name or WCA ID..."
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-3 pr-8 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
                 />
                 {solverName && (
@@ -320,16 +320,16 @@ export function NewReconPage() {
                         setSolverWcaId(p.wca_id);
                         setWcaPersons([]);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <SolverAvatar name={p.name} avatarUrl={p.avatar_url} size="xs" />
-                        <span className="truncate font-medium text-zinc-100">
-                          {p.country_iso2 ? `${countryToFlag(p.country_iso2)} ` : ""}
-                          {p.name}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] text-zinc-400">{p.wca_id}</span>
+                      <SolverAvatar name={p.name} avatarUrl={p.avatar_url} size="sm" />
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <div className="truncate font-medium text-zinc-100">{p.name}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                          {p.country_iso2 && <span>{countryToFlag(p.country_iso2)}</span>}
+                          <span>{p.wca_id}</span>
+                        </div>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -378,19 +378,15 @@ export function NewReconPage() {
                         if (comp.start_date) setSolveDate(comp.start_date);
                         setWcaComps([]);
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
+                      className="flex w-full flex-col rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
                     >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        {comp.country_iso2 && (
-                          <span className="shrink-0 text-sm leading-none">
-                            {countryToFlag(comp.country_iso2)}
-                          </span>
-                        )}
-                        <span className="truncate font-medium text-zinc-100">{comp.name}</span>
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] text-zinc-400">
-                        {comp.start_date}
-                      </span>
+                      <div className="truncate font-medium text-zinc-100">{comp.name}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                        {comp.country_iso2 && <span>{countryToFlag(comp.country_iso2)}</span>}
+                        {comp.city && <span className="truncate font-sans">{comp.city}</span>}
+                        {comp.city && comp.start_date && <span>·</span>}
+                        {comp.start_date && <span>{comp.start_date}</span>}
+                      </div>
                     </button>
                   ))}
                 </div>

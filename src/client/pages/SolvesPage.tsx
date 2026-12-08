@@ -419,10 +419,15 @@ export function SolvesPage() {
                             }`}
                           >
                             <span className="flex min-w-0 items-center gap-2">
-                              <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
-                              <span className="truncate font-medium">
-                                {s.solver_country ? `${countryToFlag(s.solver_country)} ` : ""}
-                                {s.solver_name}
+                              <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="sm" />
+                              <span className="min-w-0 leading-tight">
+                                <span className="block truncate font-medium">{s.solver_name}</span>
+                                {(s.solver_wca_id || s.solver_country) && (
+                                  <span className="mt-0.5 flex items-center gap-1 font-mono text-[10px] text-zinc-500">
+                                    {s.solver_country && <span>{countryToFlag(s.solver_country)}</span>}
+                                    {s.solver_wca_id && <span>{s.solver_wca_id}</span>}
+                                  </span>
+                                )}
                               </span>
                             </span>
                             <span className="shrink-0 font-mono text-[11px] text-zinc-500">

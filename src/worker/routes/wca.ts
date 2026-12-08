@@ -9,40 +9,89 @@ wcaRoutes.get("/persons", async (c) => {
   const q = c.req.query("q")?.trim() || "";
   if (q.length < 2) return c.json({ items: [] });
 
-  const cacheKey = `wca:persons:${q.toLowerCase()}`;
+  const cacheKey = `wca:persons_v2:${q.toLowerCase()}`;
   const cached = await c.env.CACHE.get(cacheKey, "json");
   if (cached) return c.json({ items: cached, cached: true });
 
+  type PersonItem = {
+    wca_id: string;
+    name: string;
+    country_iso2: string | null;
+    avatar_url: string | null;
+  };
+
+  const resultsMap = new Map<string, PersonItem>();
+
   try {
+    // 1. Check local D1 wca_persons first (instant match for partial/exact WCA IDs & names!)
+    const local = await c.env.DB.prepare(
+      `SELECT wca_id, name, country_iso2, avatar_url
+       FROM wca_persons
+       WHERE wca_id LIKE ? OR name LIKE ?
+       LIMIT 10`
+    )
+      .bind(`%${q}%`, `%${q}%`)
+      .all<PersonItem>();
+    for (const p of local.results) {
+      if (p.wca_id) resultsMap.set(p.wca_id, p);
+    }
+
+    // 2. If exact 10-char WCA ID, also query WCA /persons/:id directly
+    if (/^\d{4}[a-zA-Z]{4}\d{2}$/.test(q)) {
+      const directRes = await fetch(`${WCA_API_BASE}/persons/${q.toUpperCase()}`, {
+        headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" },
+      });
+      if (directRes.ok) {
+        const direct = (await directRes.json()) as {
+          person?: {
+            wca_id: string;
+            name: string;
+            country_iso2?: string;
+            avatar?: { thumb_url?: string };
+          };
+        };
+        if (direct.person?.wca_id) {
+          resultsMap.set(direct.person.wca_id, {
+            wca_id: direct.person.wca_id,
+            name: direct.person.name,
+            country_iso2: direct.person.country_iso2 ?? null,
+            avatar_url: direct.person.avatar?.thumb_url ?? null,
+          });
+        }
+      }
+    }
+
+    // 3. Query WCA /search/users for broader matches
     const res = await fetch(
       `${WCA_API_BASE}/search/users?q=${encodeURIComponent(q)}&persons_table=true`,
-      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.1" } }
+      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" } }
     );
-    if (!res.ok) {
-      return c.json({ items: [], error: `WCA API returned ${res.status}` });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        result?: Array<{
+          wca_id?: string;
+          name: string;
+          country_iso2?: string;
+          avatar?: { thumb_url?: string };
+        }>;
+      };
+      for (const u of (data.result ?? []).filter((u) => u.wca_id).slice(0, 15)) {
+        if (!resultsMap.has(u.wca_id!)) {
+          resultsMap.set(u.wca_id!, {
+            wca_id: u.wca_id!,
+            name: u.name,
+            country_iso2: u.country_iso2 ?? null,
+            avatar_url: u.avatar?.thumb_url ?? null,
+          });
+        }
+      }
     }
-    const data = (await res.json()) as {
-      result?: Array<{
-        wca_id?: string;
-        name: string;
-        country_iso2?: string;
-        avatar?: { thumb_url?: string };
-      }>;
-    };
-    const items = (data.result ?? [])
-      .filter((u) => u.wca_id)
-      .slice(0, 15)
-      .map((u) => ({
-        wca_id: u.wca_id!,
-        name: u.name,
-        country_iso2: u.country_iso2 ?? null,
-        avatar_url: u.avatar?.thumb_url ?? null,
-      }));
 
+    const items = Array.from(resultsMap.values()).slice(0, 15);
     await c.env.CACHE.put(cacheKey, JSON.stringify(items), { expirationTtl: 86400 });
     return c.json({ items, cached: false });
   } catch (err) {
-    return c.json({ items: [], error: String(err) });
+    return c.json({ items: Array.from(resultsMap.values()), error: String(err) });
   }
 });
 
