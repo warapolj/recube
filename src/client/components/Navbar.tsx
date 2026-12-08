@@ -3,10 +3,10 @@ import { Link, useLocation } from "react-router";
 import { BookOpen, Box, Dumbbell, Layers, Menu, X } from "lucide-react";
 
 const NAV_ITEMS = [
-  { to: "/recons", label: "Recons", icon: Box },
   { to: "/algs", label: "Algorithms", icon: Layers },
   { to: "/trainer", label: "Trainer", icon: Dumbbell },
   { to: "/learn", label: "Learn", icon: BookOpen },
+  { to: "/recons", label: "Recons", icon: Box },
 ];
 
 export function Navbar() {
