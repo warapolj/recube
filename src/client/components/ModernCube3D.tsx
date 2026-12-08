@@ -284,7 +284,7 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
+    renderer.toneMappingExposure = 0.88;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const canvas = renderer.domElement;
@@ -306,19 +306,19 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     roomEnv.dispose();
     pmrem.dispose();
 
-    // Balanced 3-Point Studio Lighting (tuned to preserve rich, saturated sticker colors)
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x18181b, 0.38);
+    // Soft, glare-free matte-satin studio lighting
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x27272a, 0.58);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.65);
     keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.25);
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.2);
     fillLight.position.set(-6, 2, 4);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x34d399, 0.28);
+    const rimLight = new THREE.DirectionalLight(0x34d399, 0.15);
     rimLight.position.set(-4, -5, -6);
     scene.add(rimLight);
 
@@ -340,12 +340,12 @@ export const ModernCube3D = forwardRef<ModernCube3DHandle, ModernCube3DProps>(fu
     const makeFaceMaterial = (color: number) =>
       new THREE.MeshPhysicalMaterial({
         color,
-        roughness: 0.24,
+        roughness: 0.48,
         metalness: 0.0,
-        clearcoat: 0.75,
-        clearcoatRoughness: 0.14,
-        reflectivity: 0.75,
-        envMapIntensity: 0.42,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.45,
+        reflectivity: 0.35,
+        envMapIntensity: 0.15,
       });
 
     const faceMaterials: Record<keyof typeof FACE_COLORS, THREE.MeshPhysicalMaterial> = {
