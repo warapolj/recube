@@ -564,11 +564,11 @@ export function CompetitionDetailPage() {
 
       {/* VIEW 2: GROUPED BY SOLVER (No duplicate solvers!) */}
       {viewMode === "solver" && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
           {solverGroups.map((sg) => (
             <article
               key={sg.solver_name}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4"
+              className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -597,7 +597,7 @@ export function CompetitionDetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5 border-t border-zinc-800/70 pt-3">
+              <div className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto border-t border-zinc-800/70 pt-3">
                 {sg.solves.map((s) => (
                   <Link
                     key={s.id}
