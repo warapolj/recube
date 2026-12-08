@@ -270,25 +270,24 @@ export function AlgsPage() {
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {v.solvers.map((sv) => (
-                      <div
-                        key={sv.solver_name}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 py-1 pl-1.5 pr-2.5 text-xs"
-                      >
-                        <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
-                        <span className="font-medium text-zinc-200">{sv.solver_name}</span>
-                        <span className="text-zinc-500">({sv.uses}×)</span>
-                        {sv.solves[0] && (
-                          <Link
-                            to={`/solve/${sv.solves[0].id}`}
-                            onClick={() => dialogRef.current?.close()}
-                            className="ml-1 font-mono text-emerald-400 hover:underline"
-                          >
-                            {sv.solves[0].time_display} →
-                          </Link>
-                        )}
-                      </div>
-                    ))}
+                    {v.solvers.map((sv) => {
+                      const targetUrl =
+                        sv.uses === 1 && sv.solves[0]
+                          ? `/solve/${sv.solves[0].id}`
+                          : `/?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(v.normalized_alg)}`;
+                      return (
+                        <Link
+                          key={sv.solver_name}
+                          to={targetUrl}
+                          onClick={() => dialogRef.current?.close()}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 py-1 pl-1.5 pr-2.5 text-xs transition hover:border-emerald-500/40 hover:bg-zinc-900"
+                        >
+                          <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
+                          <span className="font-medium text-zinc-200">{sv.solver_name}</span>
+                          <span className="font-mono text-[11px] text-zinc-500">({sv.uses}×)</span>
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               );
