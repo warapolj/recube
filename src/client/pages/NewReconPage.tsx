@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { CheckCircle2, Search, Sparkles, Trophy, User } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
+import { EventBadge } from "../components/EventBadge";
 import { parseReconstruction, parseTimeToCentis } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
@@ -480,7 +481,7 @@ export function NewReconPage() {
               <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Live 3D Preview
               </span>
-              <span className="font-mono text-xs text-emerald-400">{event}</span>
+              <EventBadge event={event} variant="accent" />
             </div>
             <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-2">
               <TwistyCube

@@ -131,17 +131,41 @@ export interface ParsedReconstruction {
 }
 
 export const SUPPORTED_EVENTS = [
-  { id: "3x3", label: "3x3x3", puzzle: "3x3x3", wcaId: "333" },
-  { id: "2x2", label: "2x2x2", puzzle: "2x2x2", wcaId: "222" },
-  { id: "4x4", label: "4x4x4", puzzle: "4x4x4", wcaId: "444" },
-  { id: "5x5", label: "5x5x5", puzzle: "5x5x5", wcaId: "555" },
+  { id: "3x3", label: "3x3", puzzle: "3x3x3", wcaId: "333" },
   { id: "3x3oh", label: "3x3 OH", puzzle: "3x3x3", wcaId: "333oh" },
+  { id: "2x2", label: "2x2", puzzle: "2x2x2", wcaId: "222" },
+  { id: "4x4", label: "4x4", puzzle: "4x4x4", wcaId: "444" },
+  { id: "5x5", label: "5x5", puzzle: "5x5x5", wcaId: "555" },
+  { id: "6x6", label: "6x6", puzzle: "6x6x6", wcaId: "666" },
+  { id: "7x7", label: "7x7", puzzle: "7x7x7", wcaId: "777" },
   { id: "3x3bld", label: "3x3 BLD", puzzle: "3x3x3", wcaId: "333bf" },
-  { id: "pyram", label: "Pyraminx", puzzle: "pyraminx", wcaId: "pyram" },
-  { id: "skewb", label: "Skewb", puzzle: "skewb", wcaId: "skewb" },
-  { id: "sq1", label: "Square-1", puzzle: "square1", wcaId: "sq1" },
-  { id: "megaminx", label: "Megaminx", puzzle: "megaminx", wcaId: "minx" },
+  { id: "sq1", label: "SQ-1", puzzle: "square1", wcaId: "sq1" },
+  { id: "pyram", label: "PYRAMINX", puzzle: "pyraminx", wcaId: "pyram" },
+  { id: "skewb", label: "SKEWB", puzzle: "skewb", wcaId: "skewb" },
+  { id: "megaminx", label: "MEGAMINX", puzzle: "megaminx", wcaId: "minx" },
 ] as const;
+
+export function formatEventLabel(event: string): string {
+  const normalized = event.toLowerCase().trim();
+  const match = SUPPORTED_EVENTS.find(
+    (e) => e.id === normalized || e.wcaId === normalized || e.label.toLowerCase() === normalized
+  );
+  if (match) return match.label;
+  if (normalized === "oh") return "3x3 OH";
+  if (normalized === "bld" || normalized === "3bld") return "3x3 BLD";
+  return event.toUpperCase();
+}
+
+export function eventToWcaIconClass(event: string): string {
+  const normalized = event.toLowerCase().trim();
+  const match = SUPPORTED_EVENTS.find(
+    (e) => e.id === normalized || e.wcaId === normalized || e.label.toLowerCase() === normalized
+  );
+  if (match) return `event-${match.wcaId}`;
+  if (normalized === "oh") return "event-333oh";
+  if (normalized === "bld" || normalized === "3bld") return "event-333bf";
+  return "event-333";
+}
 
 export function eventToTwistyPuzzle(event: string): string {
   const normalized = event.toLowerCase().trim();

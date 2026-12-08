@@ -5,6 +5,7 @@ import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
+import { EventBadge } from "../components/EventBadge";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
   eventToTwistyPuzzle,
@@ -147,9 +148,7 @@ export function SolveDetailPage() {
             />
             <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                {solve.event}
-              </span>
+              <EventBadge event={solve.event} variant="accent" />
               {solve.method && (
                 <span className="rounded-md bg-zinc-800 px-2.5 py-0.5 text-xs text-zinc-300">
                   {solve.method}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowUpDown, Award, Calendar, MapPin, Search, Trophy, Users } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
+import { EventBadge } from "../components/EventBadge";
 
 interface CompetitionItem {
   comp_key: string;
@@ -208,9 +209,7 @@ export function CompetitionsPage() {
                     .filter(Boolean)
                     .slice(0, 3)
                     .map((ev) => (
-                      <span key={ev} className="rounded bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                        {ev}
-                      </span>
+                      <EventBadge key={ev} event={ev} variant="subtle" className="px-1.5 py-0.5 text-[10px]" />
                     ))}
                 </div>
               </div>

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
-import type { ScrambleRecord } from "../../shared/types";
+import { EventBadge } from "../components/EventBadge";
+import { SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
 type ScrambleListItem = ScrambleRecord & { solver_names?: string | null };
 
@@ -73,11 +74,7 @@ export function ScramblesPage() {
           onChange={setEvent}
           options={[
             { value: "", label: "All Events" },
-            { value: "3x3", label: "3x3x3" },
-            { value: "2x2", label: "2x2x2" },
-            { value: "4x4", label: "4x4x4" },
-            { value: "3x3oh", label: "3x3 OH" },
-            { value: "pyram", label: "Pyraminx" },
+            ...SUPPORTED_EVENTS.map((ev) => ({ value: ev.id, label: ev.label })),
           ]}
         />
       </div>
@@ -98,9 +95,7 @@ export function ScramblesPage() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-xs text-zinc-200">
-                      {sc.event}
-                    </span>
+                    <EventBadge event={sc.event} />
                     <span className="truncate text-xs text-zinc-400">
                       {sc.competition_name || "Unofficial"}
                       {sc.round_name ? ` · ${sc.round_name}` : ""}

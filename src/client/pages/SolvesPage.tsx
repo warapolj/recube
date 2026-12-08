@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
-import type { SolveRecord } from "../../shared/types";
+import { EventBadge, EventIcon } from "../components/EventBadge";
+import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
 interface SolverFacet {
   solver_name: string;
@@ -247,13 +248,15 @@ export function SolvesPage() {
               key={ev.event}
               type="button"
               onClick={() => updateParam("event", ev.event)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 event === ev.event
                   ? "bg-emerald-500 text-zinc-950"
                   : "bg-zinc-900 text-zinc-300 ring-1 ring-zinc-800 hover:bg-zinc-800"
               }`}
             >
-              {ev.event} <span className="opacity-60">({ev.count})</span>
+              <EventIcon event={ev.event} className="text-sm" />
+              <span>{formatEventLabel(ev.event)}</span>
+              <span className="opacity-60">({ev.count.toLocaleString()})</span>
             </button>
           ))}
         </div>
@@ -472,9 +475,7 @@ export function SolvesPage() {
                         {solve.time_display}
                       </Link>
                       <div className="flex items-center gap-1">
-                        <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
-                          {solve.event}
-                        </span>
+                        <EventBadge event={solve.event} className="text-[11px]" />
                         {solve.method && (
                           <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[11px] text-zinc-400 ring-1 ring-zinc-800">
                             {solve.method}
@@ -563,9 +564,7 @@ export function SolvesPage() {
                           </Link>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="rounded-md bg-zinc-800 px-2 py-0.5 font-mono text-xs text-zinc-200">
-                            {solve.event}
-                          </span>
+                          <EventBadge event={solve.event} />
                         </td>
                         <td className="px-4 py-3 font-medium text-zinc-100">
                           <Link

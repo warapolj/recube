@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { SolverAvatar } from "../components/SolverAvatar";
+import { EventBadge } from "../components/EventBadge";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, type ScrambleRecord, type SolveRecord } from "../../shared/types";
 
@@ -49,9 +50,7 @@ export function ScrambleDetailPage() {
       <section className="grid grid-cols-1 items-center gap-6 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5 md:grid-cols-12">
         <div className="space-y-2 md:col-span-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
-              {scramble.event}
-            </span>
+            <EventBadge event={scramble.event} variant="accent" />
             {scramble.competition_name && (
               <span className="text-sm font-medium text-zinc-300">{scramble.competition_name}</span>
             )}
