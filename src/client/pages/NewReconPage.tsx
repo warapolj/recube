@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { CheckCircle2, Info, Sparkles, Trophy, User, Wand2 } from "lucide-react";
+import { CheckCircle2, Info, Sparkles, Trophy, User, Wand2, X } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
-import { EventBadge } from "../components/EventBadge";
+import { EventBadge, EventIcon } from "../components/EventBadge";
+import { SolverAvatar } from "../components/SolverAvatar";
+import { countryToFlag } from "../../shared/countries";
 import { parseReconstruction, parseTimeToCentis } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
@@ -11,11 +13,14 @@ interface WcaPersonResult {
   wca_id: string;
   name: string;
   country_iso2: string | null;
+  avatar_url: string | null;
 }
 
 interface WcaCompResult {
   id: string;
   name: string;
+  country_iso2: string | null;
+  city: string | null;
   start_date: string | null;
 }
 
@@ -254,7 +259,11 @@ export function NewReconPage() {
                 ariaLabel="Event"
                 value={event}
                 onChange={setEvent}
-                options={SUPPORTED_EVENTS.map((ev) => ({ value: ev.id, label: ev.label }))}
+                options={SUPPORTED_EVENTS.map((ev) => ({
+                  value: ev.id,
+                  label: ev.label,
+                  icon: <EventIcon event={ev.id} className="text-sm" />,
+                }))}
               />
             </div>
 
@@ -271,32 +280,37 @@ export function NewReconPage() {
 
             {/* Solver with WCA autocomplete */}
             <div className="relative">
-              <label className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-                <span className="inline-flex items-center gap-1">
-                  <User className="h-3 w-3" /> Solver (WCA Search)
-                </span>
-                {solverWcaId && (
+              <label className="mb-1 flex items-center gap-1 text-xs text-zinc-400">
+                <User className="h-3 w-3" /> Solver (WCA Search)
+              </label>
+              <div className="relative">
+                <input
+                  required
+                  value={solverName}
+                  onChange={(e) => {
+                    setSolverName(e.target.value);
+                    setSolverWcaId("");
+                  }}
+                  placeholder="Type cuber name..."
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-3 pr-8 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                />
+                {solverName && (
                   <button
                     type="button"
-                    onClick={() => setSolverWcaId("")}
-                    className="font-mono text-[11px] text-emerald-400"
+                    aria-label="Clear solver"
+                    onClick={() => {
+                      setSolverName("");
+                      setSolverWcaId("");
+                      setWcaPersons([]);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
                   >
-                    {solverWcaId} ×
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
-              </label>
-              <input
-                required
-                value={solverName}
-                onChange={(e) => {
-                  setSolverName(e.target.value);
-                  setSolverWcaId("");
-                }}
-                placeholder="Type cuber name..."
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600"
-              />
+              </div>
               {wcaPersons.length > 0 && (
-                <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl">
+                <div className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-zinc-700/90 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md">
                   {wcaPersons.map((p) => (
                     <button
                       key={p.wca_id}
@@ -306,10 +320,16 @@ export function NewReconPage() {
                         setSolverWcaId(p.wca_id);
                         setWcaPersons([]);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-zinc-800"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
                     >
-                      <span className="font-medium text-zinc-100">{p.name}</span>
-                      <span className="font-mono text-zinc-400">{p.wca_id}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <SolverAvatar name={p.name} avatarUrl={p.avatar_url} size="xs" />
+                        <span className="truncate font-medium text-zinc-100">
+                          {p.country_iso2 ? `${countryToFlag(p.country_iso2)} ` : ""}
+                          {p.name}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-zinc-400">{p.wca_id}</span>
                     </button>
                   ))}
                 </div>
@@ -318,31 +338,36 @@ export function NewReconPage() {
 
             {/* Competition with WCA autocomplete */}
             <div className="relative">
-              <label className="mb-1 flex items-center justify-between text-xs text-zinc-400">
-                <span className="inline-flex items-center gap-1">
-                  <Trophy className="h-3 w-3" /> Competition (WCA Search)
-                </span>
-                {competitionId && (
+              <label className="mb-1 flex items-center gap-1 text-xs text-zinc-400">
+                <Trophy className="h-3 w-3" /> Competition (WCA Search)
+              </label>
+              <div className="relative">
+                <input
+                  value={competitionName}
+                  onChange={(e) => {
+                    setCompetitionName(e.target.value);
+                    setCompetitionId("");
+                  }}
+                  placeholder="Optional competition..."
+                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-3 pr-8 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
+                />
+                {competitionName && (
                   <button
                     type="button"
-                    onClick={() => setCompetitionId("")}
-                    className="font-mono text-[11px] text-emerald-400"
+                    aria-label="Clear competition"
+                    onClick={() => {
+                      setCompetitionName("");
+                      setCompetitionId("");
+                      setWcaComps([]);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
                   >
-                    {competitionId} ×
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 )}
-              </label>
-              <input
-                value={competitionName}
-                onChange={(e) => {
-                  setCompetitionName(e.target.value);
-                  setCompetitionId("");
-                }}
-                placeholder="Optional competition..."
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600"
-              />
+              </div>
               {wcaComps.length > 0 && (
-                <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl">
+                <div className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-zinc-700/90 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md">
                   {wcaComps.map((comp) => (
                     <button
                       key={comp.id}
@@ -353,10 +378,19 @@ export function NewReconPage() {
                         if (comp.start_date) setSolveDate(comp.start_date);
                         setWcaComps([]);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-zinc-800"
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
                     >
-                      <span className="truncate font-medium text-zinc-100">{comp.name}</span>
-                      <span className="ml-2 shrink-0 font-mono text-zinc-400">{comp.start_date}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {comp.country_iso2 && (
+                          <span className="shrink-0 text-sm leading-none">
+                            {countryToFlag(comp.country_iso2)}
+                          </span>
+                        )}
+                        <span className="truncate font-medium text-zinc-100">{comp.name}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-zinc-400">
+                        {comp.start_date}
+                      </span>
                     </button>
                   ))}
                 </div>

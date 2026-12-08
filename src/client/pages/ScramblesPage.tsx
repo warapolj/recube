@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
-import { EventBadge } from "../components/EventBadge";
+import { EventBadge, EventIcon } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { countryToFlag } from "../../shared/countries";
@@ -83,7 +83,11 @@ export function ScramblesPage() {
           onChange={setEvent}
           options={[
             { value: "", label: "All Events" },
-            ...SUPPORTED_EVENTS.map((ev) => ({ value: ev.id, label: ev.label })),
+            ...SUPPORTED_EVENTS.map((ev) => ({
+              value: ev.id,
+              label: ev.label,
+              icon: <EventIcon event={ev.id} className="text-sm" />,
+            })),
           ]}
         />
       </div>

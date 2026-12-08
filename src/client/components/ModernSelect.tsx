@@ -5,6 +5,7 @@ export interface SelectOption {
   value: string;
   label: string;
   badge?: string | number;
+  icon?: React.ReactNode;
 }
 
 interface ModernSelectProps {
@@ -101,7 +102,9 @@ export function ModernSelect({
         }`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
-          {icon && <span className="shrink-0 text-zinc-500">{icon}</span>}
+          {(selected?.icon ?? icon) && (
+            <span className="shrink-0 text-zinc-400">{selected?.icon ?? icon}</span>
+          )}
           <span className="truncate font-medium">
             {selected ? selected.label : placeholder}
           </span>
@@ -141,7 +144,10 @@ export function ModernSelect({
                     : "text-zinc-300 hover:bg-zinc-800/80"
                 }`}
               >
-                <span className="truncate">{opt.label}</span>
+                <span className="flex min-w-0 items-center gap-2 truncate">
+                  {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                  <span className="truncate">{opt.label}</span>
+                </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {opt.badge !== undefined && (
                     <span className="rounded-md bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
