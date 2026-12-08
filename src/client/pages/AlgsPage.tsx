@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Layers, Search, X } from "lucide-react";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
@@ -51,6 +51,19 @@ export function AlgsPage() {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<AlgCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const isDrawerOpen = Boolean(selectedCase);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isDrawerOpen) {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      if (dialog.open) dialog.close();
+    }
+  }, [isDrawerOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -176,98 +189,112 @@ export function AlgsPage() {
         </div>
       </div>
 
-      {/* Case Detail Panel (when a case is clicked) */}
-      {(detailLoading || detail) && (
-        <section className="rounded-2xl border border-emerald-500/40 bg-zinc-900/70 p-5 shadow-xl">
-          <div className="mb-4 flex items-start justify-between gap-4">
-            <div className="flex items-center gap-4">
-              {detail?.preview_alg && (
-                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
-                  <LastLayerDiagram
-                    alg={detail.preview_alg}
-                    mode={detail.category === "OLL" ? "OLL" : "PLL"}
-                    className="h-full w-full"
-                  />
-                </div>
-              )}
-              <div>
-                <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
-                  {detail?.category}
-                </span>
-                <h2 className="mt-1 text-xl font-bold text-white">
-                  {detailLoading ? "Loading..." : detail?.case_name}
-                </h2>
-                {detail && (
-                  <p className="text-xs text-zinc-400">
-                    Seen {detail.total_uses} times across {detail.variants.length} algorithm variant
-                    {detail.variants.length === 1 ? "" : "s"}
-                  </p>
-                )}
+      {/* Slide-over Dialog Drawer for Case Detail (preserves grid scroll position!) */}
+      <dialog
+        ref={dialogRef}
+        onCancel={(e) => {
+          e.preventDefault();
+          closeDetail();
+        }}
+        onClick={(e) => {
+          if (e.target === dialogRef.current) closeDetail();
+        }}
+        aria-label={detail ? `${detail.case_name} algorithm details` : "Algorithm details"}
+        className="fixed inset-0 m-0 ml-auto h-dvh max-h-dvh w-full max-w-xl border-l border-zinc-800 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-xs open:flex open:flex-col"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-zinc-800/90 bg-zinc-900/80 p-5 backdrop-blur-md">
+          <div className="flex items-center gap-4">
+            {detail?.preview_alg && (
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
+                <LastLayerDiagram
+                  alg={detail.preview_alg}
+                  mode={detail.category === "OLL" ? "OLL" : "PLL"}
+                  className="h-full w-full"
+                />
               </div>
+            )}
+            <div>
+              {detail?.category && (
+                <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                  {detail.category}
+                </span>
+              )}
+              <h2 className="mt-1 text-xl font-bold text-white">
+                {detailLoading ? "Loading..." : detail?.case_name || selectedCase}
+              </h2>
+              {detail && !detailLoading && (
+                <p className="text-xs text-zinc-400">
+                  Seen {detail.total_uses.toLocaleString()} times across {detail.variants.length} algorithm variant
+                  {detail.variants.length === 1 ? "" : "s"}
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={closeDetail}
-              aria-label="Close algorithm detail"
-              className="rounded-lg border border-zinc-700 p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={closeDetail}
+            aria-label="Close algorithm detail"
+            className="rounded-lg border border-zinc-700 p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          {detail && (
-            <div className="space-y-3">
-              {detail.variants.map((v) => {
-                const pct = Math.round((v.uses / Math.max(1, detail.total_uses)) * 100);
-                return (
-                  <div
-                    key={v.normalized_alg}
-                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <code className="text-sm font-semibold text-zinc-100">{v.normalized_alg}</code>
-                      <div className="flex items-center gap-3 text-xs text-zinc-400">
-                        <span className="font-mono">{v.move_count} STM</span>
-                        <span className="font-mono font-semibold text-emerald-400">
-                          {v.uses}× ({pct}%)
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                      <div
-                        className="h-full rounded-full bg-emerald-500"
-                        style={{ width: `${Math.max(4, pct)}%` }}
-                      />
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {v.solvers.map((sv) => (
-                        <div
-                          key={sv.solver_name}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 py-1 pl-1.5 pr-2.5 text-xs"
-                        >
-                          <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
-                          <span className="font-medium text-zinc-200">{sv.solver_name}</span>
-                          <span className="text-zinc-500">({sv.uses}×)</span>
-                          {sv.solves[0] && (
-                            <Link
-                              to={`/solve/${sv.solves[0].id}`}
-                              className="ml-1 font-mono text-emerald-400 hover:underline"
-                            >
-                              {sv.solves[0].time_display} →
-                            </Link>
-                          )}
-                        </div>
-                      ))}
+        <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
+          {detailLoading && (
+            <div className="py-12 text-center text-sm text-zinc-500">Loading algorithm variants...</div>
+          )}
+          {!detailLoading &&
+            detail?.variants.map((v) => {
+              const pct = Math.round((v.uses / Math.max(1, detail.total_uses)) * 100);
+              return (
+                <div
+                  key={v.normalized_alg}
+                  className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <code className="text-sm font-semibold text-zinc-100">{v.normalized_alg}</code>
+                    <div className="flex items-center gap-3 text-xs text-zinc-400">
+                      <span className="font-mono">{v.move_count} STM</span>
+                      <span className="font-mono font-semibold text-emerald-400">
+                        {v.uses}× ({pct}%)
+                      </span>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
+
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{ width: `${Math.max(4, pct)}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {v.solvers.map((sv) => (
+                      <div
+                        key={sv.solver_name}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-950 py-1 pl-1.5 pr-2.5 text-xs"
+                      >
+                        <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
+                        <span className="font-medium text-zinc-200">{sv.solver_name}</span>
+                        <span className="text-zinc-500">({sv.uses}×)</span>
+                        {sv.solves[0] && (
+                          <Link
+                            to={`/solve/${sv.solves[0].id}`}
+                            onClick={() => dialogRef.current?.close()}
+                            className="ml-1 font-mono text-emerald-400 hover:underline"
+                          >
+                            {sv.solves[0].time_display} →
+                          </Link>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </dialog>
 
       {/* Algorithm Cards Grid */}
       {loading ? (
