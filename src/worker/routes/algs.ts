@@ -4,23 +4,28 @@ import { getCanonicalAlgForCase } from "../../shared/cubing/recognizer";
 
 export const algsRoutes = new Hono<AppEnv>();
 
+async function getCacheVersion(kv: KVNamespace): Promise<string> {
+  return (await kv.get("recube:cache_ver")) || "1";
+}
+
 algsRoutes.get("/", async (c) => {
   const category = c.req.query("category")?.trim().toUpperCase() || "";
   const solver = c.req.query("solver")?.trim() || "";
   const event = c.req.query("event")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
 
-  const kvKey = `api:algs:v1:${category}|${solver}|${event}|${q}`;
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:algs:${ver}:${category}|${solver.toLowerCase()}|${event}|${q.toLowerCase()}`;
   const cachedResp = await c.env.CACHE.get(kvKey, "json");
-  if (cachedResp) return c.json(cachedResp);
+  if (cachedResp) {
+    c.header("Cache-Control", "public, max-age=300, s-maxage=1800");
+    return c.json(cachedResp);
+  }
 
+  // Single-pass grouped query + JS aggregation (replaces 3 full-table scans!)
   const where: string[] = [];
   const params: unknown[] = [];
 
-  if (category && category !== "ALL") {
-    where.push("category = ?");
-    params.push(category);
-  }
   if (solver) {
     where.push("(solver_name LIKE ? OR solver_wca_id = ?)");
     params.push(`%${solver}%`, solver);
@@ -29,87 +34,127 @@ algsRoutes.get("/", async (c) => {
     where.push("event = ?");
     params.push(event);
   }
-  if (q) {
-    where.push("(case_name LIKE ? OR normalized_alg LIKE ? OR solver_name LIKE ?)");
-    const like = `%${q}%`;
-    params.push(like, like, like);
-  }
-
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
-  const [categoriesRes, casesRes] = await Promise.all([
-    c.env.DB.prepare(
-      "SELECT category, COUNT(*) as count, COUNT(DISTINCT case_name) as cases FROM alg_occurrences GROUP BY category ORDER BY count DESC"
-    ).all<{ category: string; count: number; cases: number }>(),
-    c.env.DB.prepare(
-      `SELECT
-         category,
-         case_name,
-         COUNT(*) as total_uses,
-         COUNT(DISTINCT normalized_alg) as unique_algs,
-         GROUP_CONCAT(DISTINCT solver_name) as solvers_csv
-       FROM alg_occurrences
-       ${whereSql}
-       GROUP BY category, case_name
-       ORDER BY total_uses DESC, case_name ASC
-       LIMIT 120`
-    )
-      .bind(...params)
-      .all<{
-        category: string;
-        case_name: string;
-        total_uses: number;
-        unique_algs: number;
-        solvers_csv: string | null;
-      }>(),
-  ]);
-
-  // Fetch top algorithm for each returned case
-  const topAlgRows = await c.env.DB.prepare(
-    `SELECT category, case_name, normalized_alg, COUNT(*) as uses
+  const rawGroups = await c.env.DB.prepare(
+    `SELECT
+       category,
+       case_name,
+       normalized_alg,
+       COUNT(*) as uses,
+       GROUP_CONCAT(DISTINCT solver_name) as solvers_csv
      FROM alg_occurrences
      ${whereSql}
      GROUP BY category, case_name, normalized_alg
      ORDER BY uses DESC`
   )
     .bind(...params)
-    .all<{ category: string; case_name: string; normalized_alg: string; uses: number }>();
+    .all<{
+      category: string;
+      case_name: string;
+      normalized_alg: string;
+      uses: number;
+      solvers_csv: string | null;
+    }>();
 
-  const topMap = new Map<string, { alg: string; uses: number }>();
-  for (const r of topAlgRows.results) {
+  // Aggregate categories & cases in JS in < 2ms
+  const catStats = new Map<string, { count: number; caseSet: Set<string> }>();
+  const caseMap = new Map<
+    string,
+    {
+      category: string;
+      case_name: string;
+      total_uses: number;
+      unique_algs: number;
+      top_alg: string;
+      top_alg_uses: number;
+      solvers: Set<string>;
+    }
+  >();
+
+  const qLower = q.toLowerCase();
+
+  for (const r of rawGroups.results) {
+    let cs = catStats.get(r.category);
+    if (!cs) {
+      cs = { count: 0, caseSet: new Set() };
+      catStats.set(r.category, cs);
+    }
+    cs.count += r.uses;
+    cs.caseSet.add(r.case_name);
+
+    if (category && category !== "ALL" && r.category !== category) continue;
+    if (
+      qLower &&
+      !r.case_name.toLowerCase().includes(qLower) &&
+      !r.normalized_alg.toLowerCase().includes(qLower) &&
+      !(r.solvers_csv || "").toLowerCase().includes(qLower)
+    ) {
+      continue;
+    }
+
     const key = `${r.category}::${r.case_name}`;
-    if (!topMap.has(key)) {
-      topMap.set(key, { alg: r.normalized_alg, uses: r.uses });
+    let entry = caseMap.get(key);
+    if (!entry) {
+      entry = {
+        category: r.category,
+        case_name: r.case_name,
+        total_uses: 0,
+        unique_algs: 0,
+        top_alg: r.normalized_alg,
+        top_alg_uses: r.uses,
+        solvers: new Set(),
+      };
+      caseMap.set(key, entry);
+    }
+    entry.total_uses += r.uses;
+    entry.unique_algs += 1;
+    if (r.uses > entry.top_alg_uses) {
+      entry.top_alg = r.normalized_alg;
+      entry.top_alg_uses = r.uses;
+    }
+    if (r.solvers_csv) {
+      for (const sv of r.solvers_csv.split(",")) {
+        if (entry.solvers.size < 8) entry.solvers.add(sv);
+      }
     }
   }
 
-  const items = casesRes.results.map((row) => {
-    const key = `${row.category}::${row.case_name}`;
-    const top = topMap.get(key);
-    const previewAlg = getCanonicalAlgForCase(row.category, row.case_name) ?? top?.alg ?? "";
-    return {
-      category: row.category,
-      case_name: row.case_name,
-      total_uses: row.total_uses,
-      unique_algs: row.unique_algs,
-      top_alg: top?.alg ?? "",
-      top_alg_uses: top?.uses ?? 0,
-      preview_alg: previewAlg,
-      solvers: row.solvers_csv ? row.solvers_csv.split(",").slice(0, 8) : [],
-    };
-  });
+  const categories = Array.from(catStats.entries())
+    .map(([cat, st]) => ({ category: cat, count: st.count, cases: st.caseSet.size }))
+    .sort((a, b) => b.count - a.count);
 
-  const payload = {
-    categories: categoriesRes.results,
-    items,
-  };
-  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+  const items = Array.from(caseMap.values())
+    .sort((a, b) => b.total_uses - a.total_uses || a.case_name.localeCompare(b.case_name))
+    .slice(0, 120)
+    .map((entry) => ({
+      category: entry.category,
+      case_name: entry.case_name,
+      total_uses: entry.total_uses,
+      unique_algs: entry.unique_algs,
+      top_alg: entry.top_alg,
+      top_alg_uses: entry.top_alg_uses,
+      preview_alg: getCanonicalAlgForCase(entry.category, entry.case_name) ?? entry.top_alg,
+      solvers: Array.from(entry.solvers),
+    }));
+
+  const payload = { categories, items };
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 7200 });
+  c.header("Cache-Control", "public, max-age=300, s-maxage=1800");
   return c.json(payload);
 });
 
 algsRoutes.get("/:category/:caseName", async (c) => {
   const category = decodeURIComponent(c.req.param("category")).toUpperCase();
   const caseName = decodeURIComponent(c.req.param("caseName"));
+
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:alg_case:${ver}:${category}:${caseName}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=300, s-maxage=1800");
+    return c.json(cached);
+  }
 
   const occurrences = await c.env.DB.prepare(
     `SELECT
@@ -144,7 +189,6 @@ algsRoutes.get("/:category/:caseName", async (c) => {
       competition_name: string | null;
     }>();
 
-  // Group by normalized_alg, and within each variant group by solver
   const variantMap = new Map<
     string,
     {
@@ -210,11 +254,15 @@ algsRoutes.get("/:category/:caseName", async (c) => {
 
   const previewAlg = getCanonicalAlgForCase(category, caseName) ?? variants[0]?.normalized_alg ?? "";
 
-  return c.json({
+  const payload = {
     category,
     case_name: caseName,
     preview_alg: previewAlg,
     total_uses: occurrences.results.length,
     variants,
-  });
+  };
+
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 7200 });
+  c.header("Cache-Control", "public, max-age=300, s-maxage=1800");
+  return c.json(payload);
 });

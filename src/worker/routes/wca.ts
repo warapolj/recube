@@ -97,24 +97,39 @@ wcaRoutes.get("/persons", async (c) => {
 
 wcaRoutes.get("/competitions", async (c) => {
   const q = c.req.query("q")?.trim() || "";
+  const page = Math.max(1, parseInt(c.req.query("page") || "1", 10));
+  const perPage = Math.min(30, Math.max(1, parseInt(c.req.query("per_page") || "20", 10)));
+
   if (q.length < 2) {
+    const localCacheKey = `wca:comps_local:v1:${page}:${perPage}`;
+    const cachedLocal = await c.env.CACHE.get(localCacheKey, "json");
+    if (cachedLocal) return c.json(cachedLocal);
+
+    const offset = (page - 1) * perPage;
     const local = await c.env.DB.prepare(
-      "SELECT id, name, country_iso2, city, start_date, is_wca FROM wca_competitions ORDER BY start_date DESC LIMIT 20"
-    ).all();
-    return c.json({ items: local.results, source: "local" });
+      "SELECT id, name, country_iso2, city, start_date, is_wca FROM wca_competitions ORDER BY start_date DESC LIMIT ? OFFSET ?"
+    )
+      .bind(perPage + 1, offset)
+      .all();
+
+    const hasMore = local.results.length > perPage;
+    const items = local.results.slice(0, perPage);
+    const payload = { items, page, has_more: hasMore, source: "local" };
+    await c.env.CACHE.put(localCacheKey, JSON.stringify(payload), { expirationTtl: 21600 });
+    return c.json(payload);
   }
 
-  const cacheKey = `wca:comps:${q.toLowerCase()}`;
+  const cacheKey = `wca:comps_v2:${q.toLowerCase()}:${page}:${perPage}`;
   const cached = await c.env.CACHE.get(cacheKey, "json");
-  if (cached) return c.json({ items: cached, cached: true });
+  if (cached) return c.json(cached);
 
   try {
     const res = await fetch(
-      `${WCA_API_BASE}/competitions?q=${encodeURIComponent(q)}&per_page=15`,
-      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.1" } }
+      `${WCA_API_BASE}/competitions?q=${encodeURIComponent(q)}&page=${page}&per_page=${perPage}`,
+      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" } }
     );
     if (!res.ok) {
-      return c.json({ items: [], error: `WCA API returned ${res.status}` });
+      return c.json({ items: [], page, has_more: false, error: `WCA API returned ${res.status}` });
     }
     const data = (await res.json()) as Array<{
       id: string;
@@ -124,7 +139,7 @@ wcaRoutes.get("/competitions", async (c) => {
       start_date?: string;
       end_date?: string;
     }>;
-    const items = data.slice(0, 15).map((comp) => ({
+    const items = data.slice(0, perPage).map((comp) => ({
       id: comp.id,
       name: comp.name,
       country_iso2: comp.country_iso2 ?? null,
@@ -134,9 +149,15 @@ wcaRoutes.get("/competitions", async (c) => {
       is_wca: 1,
     }));
 
-    await c.env.CACHE.put(cacheKey, JSON.stringify(items), { expirationTtl: 21600 });
-    return c.json({ items, cached: false });
+    const payload = {
+      items,
+      page,
+      has_more: data.length >= perPage,
+      cached: false,
+    };
+    await c.env.CACHE.put(cacheKey, JSON.stringify(payload), { expirationTtl: 21600 });
+    return c.json(payload);
   } catch (err) {
-    return c.json({ items: [], error: String(err) });
+    return c.json({ items: [], page, has_more: false, error: String(err) });
   }
 });

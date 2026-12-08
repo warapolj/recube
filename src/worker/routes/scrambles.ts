@@ -4,6 +4,10 @@ import type { ScrambleRecord, SolveRecord } from "../../shared/types";
 
 export const scramblesRoutes = new Hono<AppEnv>();
 
+async function getCacheVersion(kv: KVNamespace): Promise<string> {
+  return (await kv.get("recube:cache_ver")) || "1";
+}
+
 scramblesRoutes.get("/", async (c) => {
   const event = c.req.query("event")?.trim() || "";
   const competition = c.req.query("competition")?.trim() || "";
@@ -12,6 +16,14 @@ scramblesRoutes.get("/", async (c) => {
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10));
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = (page - 1) * limit;
+
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:scrambles:${ver}:${event}|${competition}|${q.toLowerCase()}|${hasMultiple ? 1 : 0}|${page}|${limit}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(cached);
+  }
 
   const where: string[] = [];
   const params: unknown[] = [];
@@ -84,40 +96,49 @@ scramblesRoutes.get("/", async (c) => {
     }
   }
 
-  const items = rows.results.map((r) => ({
-    ...r,
-    solvers: solversByScramble.get(r.id) ?? [],
-  }));
-
-  return c.json({
-    items,
+  const payload = {
+    items: rows.results.map((r) => ({
+      ...r,
+      solvers: solversByScramble.get(r.id) ?? [],
+    })),
     page,
     limit,
-  });
+  };
+
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 });
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+  return c.json(payload);
 });
 
 scramblesRoutes.get("/:id", async (c) => {
   const id = parseInt(c.req.param("id"), 10);
   if (Number.isNaN(id)) return c.json({ error: "Invalid scramble ID" }, 400);
 
-  const scramble = await c.env.DB.prepare("SELECT * FROM scrambles WHERE id = ?")
-    .bind(id)
-    .first<ScrambleRecord>();
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:scramble:${ver}:${id}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(cached);
+  }
+
+  const [scramble, solves] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM scrambles WHERE id = ?").bind(id).first<ScrambleRecord>(),
+    c.env.DB.prepare(
+      `SELECT s.*, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       WHERE s.scramble_id = ?
+       ORDER BY COALESCE(s.time_centis, 999999) ASC`
+    )
+      .bind(id)
+      .all<SolveRecord>(),
+  ]);
 
   if (!scramble) return c.json({ error: "Scramble not found" }, 404);
 
-  const solves = await c.env.DB.prepare(
-    `SELECT s.*, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country
-     FROM solves s
-     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-     WHERE s.scramble_id = ?
-     ORDER BY COALESCE(s.time_centis, 999999) ASC`
-  )
-    .bind(id)
-    .all<SolveRecord>();
-
-  return c.json({
-    scramble,
-    solves: solves.results,
-  });
+  const payload = { scramble, solves: solves.results };
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+  return c.json(payload);
 });

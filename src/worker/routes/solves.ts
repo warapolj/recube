@@ -10,6 +10,10 @@ import type { AlgOccurrenceRecord, SolveRecord } from "../../shared/types";
 
 export const solvesRoutes = new Hono<AppEnv>();
 
+async function getCacheVersion(kv: KVNamespace): Promise<string> {
+  return (await kv.get("recube:cache_ver")) || "1";
+}
+
 solvesRoutes.get("/solvers", async (c) => {
   const q = c.req.query("q")?.trim() || "";
   const country = c.req.query("country")?.trim().toUpperCase() || "";
@@ -17,6 +21,14 @@ solvesRoutes.get("/solvers", async (c) => {
   const method = c.req.query("method")?.trim() || "";
   const limit = Math.min(50, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = Math.max(0, parseInt(c.req.query("offset") || "0", 10));
+
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:solvers:${ver}:${q.toLowerCase()}|${country}|${event}|${method.toLowerCase()}|${limit}|${offset}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(cached);
+  }
 
   const whereParts: string[] = [];
   const params: unknown[] = [];
@@ -37,14 +49,10 @@ solvesRoutes.get("/solvers", async (c) => {
     params.push(method);
   }
   const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
+  const countJoin = country ? "JOIN wca_persons p ON p.wca_id = s.solver_wca_id" : "";
 
   const [countRow, rows] = await Promise.all([
-    c.env.DB.prepare(
-      `SELECT COUNT(DISTINCT s.solver_name) as total
-       FROM solves s
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${whereSql}`
-    )
+    c.env.DB.prepare(`SELECT COUNT(DISTINCT s.solver_name) as total FROM solves s ${countJoin} ${whereSql}`)
       .bind(...params)
       .first<{ total: number }>(),
     c.env.DB.prepare(
@@ -67,13 +75,17 @@ solvesRoutes.get("/solvers", async (c) => {
   ]);
 
   const total = countRow?.total ?? 0;
-  return c.json({
+  const payload = {
     items: rows.results,
     total,
     offset,
     limit,
     has_more: offset + rows.results.length < total,
-  });
+  };
+
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+  return c.json(payload);
 });
 
 solvesRoutes.get("/", async (c) => {
@@ -88,10 +100,11 @@ solvesRoutes.get("/", async (c) => {
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = (page - 1) * limit;
 
-  // Serve cached response from KV to stay well within Cloudflare D1 Free Tier (5M rows read/day)
-  const kvKey = `api:solves:v1:${event}|${solverParam}|${country}|${method}|${competition}|${q}|${sort}|${page}|${limit}`;
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:solves:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${competition}|${q.toLowerCase()}|${sort}|${page}|${limit}`;
   const cachedResp = await c.env.CACHE.get(kvKey, "json");
   if (cachedResp) {
+    c.header("Cache-Control", "public, max-age=60, s-maxage=300");
     return c.json(cachedResp);
   }
 
@@ -102,9 +115,12 @@ solvesRoutes.get("/", async (c) => {
         .filter(Boolean)
     : [];
 
+  // Only join scrambles/wca_persons when the filter actually references them!
   const buildFilter = (exclude?: "event" | "country" | "method" | "solver") => {
     const w: string[] = [];
     const p: unknown[] = [];
+    let needsScrambleJoin = false;
+    let needsPersonJoin = false;
 
     if (event && exclude !== "event") {
       w.push("s.event = ?");
@@ -123,6 +139,7 @@ solvesRoutes.get("/", async (c) => {
     if (country && exclude !== "country") {
       w.push("UPPER(p.country_iso2) = ?");
       p.push(country);
+      needsPersonJoin = true;
     }
     if (method && exclude !== "method") {
       w.push("LOWER(s.method) = LOWER(?)");
@@ -138,146 +155,191 @@ solvesRoutes.get("/", async (c) => {
       );
       const like = `%${q}%`;
       p.push(like, like, like, like, like, like);
+      needsScrambleJoin = true;
     }
 
+    const joins = [
+      needsScrambleJoin ? "JOIN scrambles sc ON sc.id = s.scramble_id" : "",
+      needsPersonJoin ? "JOIN wca_persons p ON p.wca_id = s.solver_wca_id" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     return {
+      joins,
       whereSql: w.length > 0 ? `WHERE ${w.join(" AND ")}` : "",
       params: p,
     };
   };
 
   const mainFilter = buildFilter();
-  const whereSql = mainFilter.whereSql;
-  const params = mainFilter.params;
 
   let orderBy = "s.solve_date DESC, s.id DESC";
   if (sort === "time_asc") orderBy = "CASE WHEN s.is_dnf = 1 OR s.time_centis IS NULL THEN 1 ELSE 0 END, s.time_centis ASC";
   else if (sort === "tps_desc") orderBy = "COALESCE(s.tps, 0) DESC";
   else if (sort === "stm_asc") orderBy = "COALESCE(s.stm, 9999) ASC";
 
-  const countRow = await c.env.DB.prepare(
-    `SELECT COUNT(*) as total
-     FROM solves s
-     JOIN scrambles sc ON sc.id = s.scramble_id
-     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-     ${whereSql}`
-  )
-    .bind(...params)
-    .first<{ total: number }>();
-
-  const rows = await c.env.DB.prepare(
-    `SELECT
-       s.*,
-       sc.scramble_text,
-       p.avatar_url AS solver_avatar,
-       p.country_iso2 AS solver_country,
-       (SELECT COUNT(*) FROM solves s2 WHERE s2.scramble_id = s.scramble_id) AS sibling_count
-     FROM solves s
-     JOIN scrambles sc ON sc.id = s.scramble_id
-     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-     ${whereSql}
-     ORDER BY ${orderBy}
-     LIMIT ? OFFSET ?`
-  )
-    .bind(...params, limit, offset)
-    .all<SolveRecord>();
-
-  const eventsFilter = buildFilter("event");
-  const methodsFilter = buildFilter("method");
-  const solversFilter = buildFilter("solver");
-  const countriesFilter = buildFilter("country");
-
-  const methodWhereSql = methodsFilter.whereSql
-    ? `${methodsFilter.whereSql} AND s.method IS NOT NULL AND s.method != ''`
-    : "WHERE s.method IS NOT NULL AND s.method != ''";
-  const countryWhereSql = countriesFilter.whereSql
-    ? `${countriesFilter.whereSql} AND p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''`
-    : "WHERE p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''";
-
-  const [eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] = await Promise.all([
-    c.env.DB.prepare(
-      `SELECT s.event, COUNT(*) as count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${eventsFilter.whereSql}
-       GROUP BY s.event
-       ORDER BY count DESC`
-    )
-      .bind(...eventsFilter.params)
-      .all<{ event: string; count: number }>(),
-    c.env.DB.prepare(
-      `SELECT s.method, COUNT(*) as count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${methodWhereSql}
-       GROUP BY s.method
-       ORDER BY count DESC`
-    )
-      .bind(...methodsFilter.params)
-      .all<{ method: string; count: number }>(),
-    c.env.DB.prepare(
-      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${solversFilter.whereSql}
-       GROUP BY s.solver_name
-       ORDER BY count DESC
-       LIMIT 40`
-    )
-      .bind(...solversFilter.params)
-      .all<{
+  // Cache facets separately (by filter signature, independent of page & sort!) so paging costs ~30 row reads instead of 5 full scans!
+  const facetsKvKey = `api:solves_facets:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${competition}|${q.toLowerCase()}`;
+  const cachedFacets = await c.env.CACHE.get<{
+    total: number;
+    total_solvers: number;
+    facets: {
+      events: Array<{ event: string; count: number }>;
+      methods: Array<{ method: string; count: number }>;
+      solvers: Array<{
         solver_name: string;
         solver_wca_id: string | null;
         solver_avatar: string | null;
         solver_country: string | null;
         count: number;
-      }>(),
-    c.env.DB.prepare(
-      `SELECT UPPER(p.country_iso2) AS country, COUNT(*) as count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${countryWhereSql}
-       GROUP BY UPPER(p.country_iso2)
-       ORDER BY count DESC`
+      }>;
+      countries: Array<{ country: string; count: number }>;
+    };
+  }>(facetsKvKey, "json");
+
+  // Fetch just the current page of solves (no correlated subquery!)
+  const rowsPromise = c.env.DB.prepare(
+    `SELECT
+       s.*,
+       sc.scramble_text,
+       p.avatar_url AS solver_avatar,
+       p.country_iso2 AS solver_country
+     FROM solves s
+     JOIN scrambles sc ON sc.id = s.scramble_id
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+     ${mainFilter.whereSql}
+     ORDER BY ${orderBy}
+     LIMIT ? OFFSET ?`
+  )
+    .bind(...mainFilter.params, limit, offset)
+    .all<SolveRecord>();
+
+  let facetBundle = cachedFacets;
+  if (!facetBundle) {
+    const eventsFilter = buildFilter("event");
+    const methodsFilter = buildFilter("method");
+    const solversFilter = buildFilter("solver");
+    const countriesFilter = buildFilter("country");
+
+    const methodWhereSql = methodsFilter.whereSql
+      ? `${methodsFilter.whereSql} AND s.method IS NOT NULL AND s.method != ''`
+      : "WHERE s.method IS NOT NULL AND s.method != ''";
+    const countryWhereSql = countriesFilter.whereSql
+      ? `${countriesFilter.whereSql} AND p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''`
+      : "WHERE p.country_iso2 IS NOT NULL AND TRIM(p.country_iso2) != ''";
+
+    const [countRow, eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] =
+      await Promise.all([
+        c.env.DB.prepare(`SELECT COUNT(*) as total FROM solves s ${mainFilter.joins} ${mainFilter.whereSql}`)
+          .bind(...mainFilter.params)
+          .first<{ total: number }>(),
+        c.env.DB.prepare(
+          `SELECT s.event, COUNT(*) as count FROM solves s ${eventsFilter.joins} ${eventsFilter.whereSql} GROUP BY s.event ORDER BY count DESC`
+        )
+          .bind(...eventsFilter.params)
+          .all<{ event: string; count: number }>(),
+        c.env.DB.prepare(
+          `SELECT s.method, COUNT(*) as count FROM solves s ${methodsFilter.joins} ${methodWhereSql} GROUP BY s.method ORDER BY count DESC`
+        )
+          .bind(...methodsFilter.params)
+          .all<{ method: string; count: number }>(),
+        c.env.DB.prepare(
+          `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country, COUNT(*) as count
+           FROM solves s
+           ${solversFilter.joins.includes("scrambles") ? "JOIN scrambles sc ON sc.id = s.scramble_id" : ""}
+           LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+           ${solversFilter.whereSql}
+           GROUP BY s.solver_name
+           ORDER BY count DESC
+           LIMIT 40`
+        )
+          .bind(...solversFilter.params)
+          .all<{
+            solver_name: string;
+            solver_wca_id: string | null;
+            solver_avatar: string | null;
+            solver_country: string | null;
+            count: number;
+          }>(),
+        c.env.DB.prepare(
+          `SELECT UPPER(p.country_iso2) AS country, COUNT(*) as count
+           FROM solves s
+           ${countriesFilter.joins.includes("scrambles") ? "JOIN scrambles sc ON sc.id = s.scramble_id" : ""}
+           JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+           ${countryWhereSql}
+           GROUP BY UPPER(p.country_iso2)
+           ORDER BY count DESC`
+        )
+          .bind(...countriesFilter.params)
+          .all<{ country: string; count: number }>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(DISTINCT s.solver_name) as count FROM solves s ${solversFilter.joins} ${solversFilter.whereSql}`
+        )
+          .bind(...solversFilter.params)
+          .first<{ count: number }>(),
+      ]);
+
+    facetBundle = {
+      total: countRow?.total ?? 0,
+      total_solvers: totalSolversRow?.count ?? solversFacet.results.length,
+      facets: {
+        events: eventsFacet.results,
+        methods: methodsFacet.results,
+        solvers: solversFacet.results,
+        countries: countriesFacet.results,
+      },
+    };
+    await c.env.CACHE.put(facetsKvKey, JSON.stringify(facetBundle), { expirationTtl: 7200 }); // 2h facets cache
+  }
+
+  const rows = await rowsPromise;
+
+  // Batched sibling_count lookup for ONLY the 30 visible scramble IDs (uses idx_solves_scramble!)
+  const uniqueScrambleIds = Array.from(new Set(rows.results.map((r) => r.scramble_id)));
+  const siblingMap = new Map<number, number>();
+  if (uniqueScrambleIds.length > 0) {
+    const placeholders = uniqueScrambleIds.map(() => "?").join(", ");
+    const sibCounts = await c.env.DB.prepare(
+      `SELECT scramble_id, COUNT(*) as cnt FROM solves WHERE scramble_id IN (${placeholders}) GROUP BY scramble_id`
     )
-      .bind(...countriesFilter.params)
-      .all<{ country: string; count: number }>(),
-    c.env.DB.prepare(
-      `SELECT COUNT(DISTINCT s.solver_name) as count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       ${solversFilter.whereSql}`
-    )
-      .bind(...solversFilter.params)
-      .first<{ count: number }>(),
-  ]);
+      .bind(...uniqueScrambleIds)
+      .all<{ scramble_id: number; cnt: number }>();
+    for (const sc of sibCounts.results) {
+      siblingMap.set(sc.scramble_id, sc.cnt);
+    }
+  }
+
+  const items = rows.results.map((r) => ({
+    ...r,
+    sibling_count: siblingMap.get(r.scramble_id) ?? 1,
+  }));
 
   const payload = {
-    items: rows.results,
-    total: countRow?.total ?? 0,
-    total_solvers: totalSolversRow?.count ?? solversFacet.results.length,
+    items,
+    total: facetBundle.total,
+    total_solvers: facetBundle.total_solvers,
     page,
     limit,
-    facets: {
-      events: eventsFacet.results,
-      methods: methodsFacet.results,
-      solvers: solversFacet.results,
-      countries: countriesFacet.results,
-    },
+    facets: facetBundle.facets,
   };
 
-  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 }); // 30 min KV cache
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 });
+  c.header("Cache-Control", "public, max-age=60, s-maxage=300");
   return c.json(payload);
 });
 
 solvesRoutes.get("/:id", async (c) => {
   const id = parseInt(c.req.param("id"), 10);
   if (Number.isNaN(id)) return c.json({ error: "Invalid solve ID" }, 400);
+
+  const ver = await getCacheVersion(c.env.CACHE);
+  const kvKey = `api:solve:${ver}:${id}`;
+  const cached = await c.env.CACHE.get(kvKey, "json");
+  if (cached) {
+    c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+    return c.json(cached);
+  }
 
   const solve = await c.env.DB.prepare(
     `SELECT s.*, sc.scramble_text, sc.competition_id AS scramble_comp_id, sc.competition_name AS scramble_comp_name, sc.round_name AS scramble_round,
@@ -288,7 +350,13 @@ solvesRoutes.get("/:id", async (c) => {
      WHERE s.id = ?`
   )
     .bind(id)
-    .first<SolveRecord & { scramble_comp_id?: string | null; scramble_comp_name?: string | null; scramble_round?: string | null }>();
+    .first<
+      SolveRecord & {
+        scramble_comp_id?: string | null;
+        scramble_comp_name?: string | null;
+        scramble_round?: string | null;
+      }
+    >();
 
   if (!solve) return c.json({ error: "Solve not found" }, 404);
 
@@ -307,11 +375,15 @@ solvesRoutes.get("/:id", async (c) => {
       .all<AlgOccurrenceRecord>(),
   ]);
 
-  return c.json({
+  const payload = {
     solve,
     siblings: siblings.results,
     algs: algs.results,
-  });
+  };
+
+  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 3600 });
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+  return c.json(payload);
 });
 
 solvesRoutes.post("/", async (c) => {
@@ -442,6 +514,9 @@ solvesRoutes.post("/", async (c) => {
     );
     await c.env.DB.batch(stmts);
   }
+
+  // Bump global cache version so new solves immediately appear everywhere
+  await c.env.CACHE.put("recube:cache_ver", String(Date.now()));
 
   return c.json(
     {

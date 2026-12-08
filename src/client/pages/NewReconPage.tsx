@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { CheckCircle2, Info, Sparkles, Trophy, User, Wand2, X } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
@@ -48,6 +48,11 @@ export function NewReconPage() {
   const [competitionName, setCompetitionName] = useState("");
   const [competitionId, setCompetitionId] = useState("");
   const [wcaComps, setWcaComps] = useState<WcaCompResult[]>([]);
+  const [compDropdownOpen, setCompDropdownOpen] = useState(false);
+  const [compPage, setCompPage] = useState(1);
+  const [compHasMore, setCompHasMore] = useState(false);
+  const [compLoading, setCompLoading] = useState(false);
+  const compBoxRef = useRef<HTMLDivElement>(null);
 
   const [timeDisplay, setTimeDisplay] = useState("");
   const [method, setMethod] = useState("CFOP");
@@ -106,20 +111,85 @@ export function NewReconPage() {
     return () => clearTimeout(timer);
   }, [solverName, solverWcaId]);
 
-  // WCA Competition search
+  // Close competition dropdown on click outside
   useEffect(() => {
-    if (competitionName.trim().length < 2 || competitionId) {
-      setWcaComps([]);
+    if (!compDropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (compBoxRef.current && !compBoxRef.current.contains(e.target as Node)) {
+        setCompDropdownOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [compDropdownOpen]);
+
+  // WCA Competition search (page 1 when opened or query changes)
+  useEffect(() => {
+    if (!compDropdownOpen || competitionId) {
       return;
     }
+    let cancelled = false;
     const timer = setTimeout(() => {
-      fetch(`/api/wca/competitions?q=${encodeURIComponent(competitionName.trim())}`)
-        .then((r) => r.json() as Promise<{ items: WcaCompResult[] }>)
-        .then((res) => setWcaComps(res.items ?? []))
-        .catch(() => {});
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [competitionName, competitionId]);
+      setCompLoading(true);
+      const q = competitionName.trim();
+      const params = new URLSearchParams({ page: "1", per_page: "20" });
+      if (q.length >= 2) params.set("q", q);
+      fetch(`/api/wca/competitions?${params.toString()}`)
+        .then(
+          (r) =>
+            r.json() as Promise<{ items: WcaCompResult[]; page?: number; has_more?: boolean }>
+        )
+        .then((res) => {
+          if (cancelled) return;
+          setWcaComps(res.items ?? []);
+          setCompPage(1);
+          setCompHasMore(Boolean(res.has_more));
+          setCompLoading(false);
+        })
+        .catch(() => {
+          if (!cancelled) setCompLoading(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [competitionName, competitionId, compDropdownOpen]);
+
+  const loadMoreComps = () => {
+    if (compLoading || !compHasMore) return;
+    setCompLoading(true);
+    const nextPage = compPage + 1;
+    const q = competitionName.trim();
+    const params = new URLSearchParams({ page: String(nextPage), per_page: "20" });
+    if (q.length >= 2) params.set("q", q);
+    fetch(`/api/wca/competitions?${params.toString()}`)
+      .then(
+        (r) =>
+          r.json() as Promise<{ items: WcaCompResult[]; page?: number; has_more?: boolean }>
+      )
+      .then((res) => {
+        setWcaComps((prev) => {
+          const seen = new Set(prev.map((c) => c.id));
+          const merged = [...prev];
+          for (const item of res.items ?? []) {
+            if (!seen.has(item.id)) merged.push(item);
+          }
+          return merged;
+        });
+        setCompPage(nextPage);
+        setCompHasMore(Boolean(res.has_more));
+        setCompLoading(false);
+      })
+      .catch(() => setCompLoading(false));
+  };
+
+  const handleCompListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) {
+      loadMoreComps();
+    }
+  };
 
   const activeScrambleText = selectedScramble ? selectedScramble.scramble_text : scrambleText;
 
@@ -336,17 +406,19 @@ export function NewReconPage() {
               )}
             </div>
 
-            {/* Competition with WCA autocomplete */}
-            <div className="relative">
+            {/* Competition with WCA autocomplete + scroll to load more */}
+            <div ref={compBoxRef} className="relative">
               <label className="mb-1 flex items-center gap-1 text-xs text-zinc-400">
                 <Trophy className="h-3 w-3" /> Competition (WCA Search)
               </label>
               <div className="relative">
                 <input
                   value={competitionName}
+                  onFocus={() => setCompDropdownOpen(true)}
                   onChange={(e) => {
                     setCompetitionName(e.target.value);
                     setCompetitionId("");
+                    setCompDropdownOpen(true);
                   }}
                   placeholder="Optional competition..."
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-3 pr-8 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-500 focus:outline-none"
@@ -359,6 +431,7 @@ export function NewReconPage() {
                       setCompetitionName("");
                       setCompetitionId("");
                       setWcaComps([]);
+                      setCompDropdownOpen(true);
                     }}
                     className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200"
                   >
@@ -366,29 +439,45 @@ export function NewReconPage() {
                   </button>
                 )}
               </div>
-              {wcaComps.length > 0 && (
-                <div className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-zinc-700/90 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md">
-                  {wcaComps.map((comp) => (
-                    <button
-                      key={comp.id}
-                      type="button"
-                      onClick={() => {
-                        setCompetitionName(comp.name);
-                        setCompetitionId(comp.id);
-                        if (comp.start_date) setSolveDate(comp.start_date);
-                        setWcaComps([]);
-                      }}
-                      className="flex w-full flex-col rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
-                    >
-                      <div className="truncate font-medium text-zinc-100">{comp.name}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
-                        {comp.country_iso2 && <span>{countryToFlag(comp.country_iso2)}</span>}
-                        {comp.city && <span className="truncate font-sans">{comp.city}</span>}
-                        {comp.city && comp.start_date && <span>·</span>}
-                        {comp.start_date && <span>{comp.start_date}</span>}
+              {compDropdownOpen && !competitionId && (
+                <div
+                  onScroll={handleCompListScroll}
+                  className="absolute z-30 mt-1.5 max-h-64 w-full overflow-y-auto overscroll-contain rounded-xl border border-zinc-700/90 bg-zinc-900/95 p-1 shadow-2xl backdrop-blur-md"
+                >
+                  {wcaComps.length === 0 && !compLoading ? (
+                    <div className="px-3 py-2.5 text-xs text-zinc-500">No competitions found</div>
+                  ) : (
+                    <>
+                      {wcaComps.map((comp) => (
+                        <button
+                          key={comp.id}
+                          type="button"
+                          onClick={() => {
+                            setCompetitionName(comp.name);
+                            setCompetitionId(comp.id);
+                            if (comp.start_date) setSolveDate(comp.start_date);
+                            setCompDropdownOpen(false);
+                          }}
+                          className="flex w-full flex-col rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-zinc-800"
+                        >
+                          <div className="truncate font-medium text-zinc-100">{comp.name}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+                            {comp.country_iso2 && <span>{countryToFlag(comp.country_iso2)}</span>}
+                            {comp.city && <span className="truncate font-sans">{comp.city}</span>}
+                            {comp.city && comp.start_date && <span>·</span>}
+                            {comp.start_date && <span>{comp.start_date}</span>}
+                          </div>
+                        </button>
+                      ))}
+                      <div className="border-t border-zinc-800/80 px-2.5 py-1.5 text-center text-[11px] text-zinc-500">
+                        {compLoading
+                          ? "Loading more competitions..."
+                          : compHasMore
+                          ? "Scroll for more competitions"
+                          : `Showing ${wcaComps.length} competition${wcaComps.length === 1 ? "" : "s"}`}
                       </div>
-                    </button>
-                  ))}
+                    </>
+                  )}
                 </div>
               )}
             </div>

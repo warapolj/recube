@@ -40,6 +40,10 @@ function formatCentis(centis: number): string {
   return `${mins}:${secs}`;
 }
 
+async function getCacheVersion(kv: KVNamespace): Promise<string> {
+  return (await kv.get("recube:cache_ver")) || "1";
+}
+
 interface WcaResultRow {
   pos: number;
   best: number;
@@ -70,7 +74,6 @@ export interface CompetitionPodiumEntry {
 
 interface CachedWcaCompData {
   podiums: Array<Omit<CompetitionPodiumEntry, "avatar_url" | "recon_count">>;
-  // key: `${event}::${wca_id}` -> list of rounds with attempts
   roundsBySolver: Record<
     string,
     Array<{ round_type_id: string; round_name: string; round_order: number; pos: number; attempts: number[] }>
@@ -131,7 +134,7 @@ async function getWcaCompetitionData(
 
     podiums.sort((a, b) => a.event.localeCompare(b.event) || a.pos - b.pos);
     const payload: CachedWcaCompData = { podiums, roundsBySolver };
-    await env.CACHE.put(cacheKey, JSON.stringify(payload), { expirationTtl: 604800 }); // 7 days
+    await env.CACHE.put(cacheKey, JSON.stringify(payload), { expirationTtl: 604800 });
     return payload;
   } catch {
     return null;
@@ -153,283 +156,330 @@ interface CompetitionSummaryRow {
   events_csv: string | null;
 }
 
+/**
+ * GET /api/competitions
+ * Fetches the full grouped list ONCE into KV (TTL 6h), then performs ALL
+ * filtering, searching, sorting, counting, and pagination in JS (< 1ms, 0 D1 reads!).
+ */
 competitionsRoutes.get("/", async (c) => {
   const type = (c.req.query("type") || "all").toLowerCase();
-  const q = c.req.query("q")?.trim() || "";
+  const q = c.req.query("q")?.trim().toLowerCase() || "";
   const sort = c.req.query("sort") || "solves_desc";
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10));
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "36", 10)));
   const offset = (page - 1) * limit;
 
-  const kvKey = `api:comps:v1:${type}|${q}|${sort}|${page}|${limit}`;
-  const cachedResp = await c.env.CACHE.get(kvKey, "json");
-  if (cachedResp) return c.json(cachedResp);
+  const ver = await getCacheVersion(c.env.CACHE);
+  const allKvKey = `api:comps_all:${ver}`;
+  let allComps = await c.env.CACHE.get<CompetitionSummaryRow[]>(allKvKey, "json");
 
-  const baseCte = `
-    WITH grouped AS (
-      SELECT
-        COALESCE(s.competition_id, NULLIF(TRIM(s.competition_name), ''), 'Unofficial') AS comp_key,
-        s.competition_id AS competition_id,
-        COALESCE(wc.name, NULLIF(TRIM(s.competition_name), ''), 'Unofficial / Practice') AS competition_name,
-        CASE WHEN s.competition_id IS NOT NULL THEN 1 ELSE 0 END AS is_official,
-        wc.country_iso2 AS country_iso2,
-        wc.city AS city,
-        wc.start_date AS start_date,
-        COUNT(*) AS solve_count,
-        COUNT(DISTINCT s.scramble_id) AS scramble_count,
-        COUNT(DISTINCT s.solver_name) AS solver_count,
-        MAX(COALESCE(wc.start_date, s.solve_date)) AS latest_date,
-        GROUP_CONCAT(DISTINCT s.event) AS events_csv
-      FROM solves s
-      LEFT JOIN wca_competitions wc ON wc.id = s.competition_id
-      GROUP BY COALESCE(s.competition_id, NULLIF(TRIM(s.competition_name), ''), 'Unofficial')
-    )
-  `;
-
-  const where: string[] = [];
-  const params: unknown[] = [];
-  if (type === "official") where.push("is_official = 1");
-  else if (type === "non-official") where.push("is_official = 0");
-
-  if (q) {
-    where.push("(competition_name LIKE ? OR competition_id LIKE ? OR city LIKE ? OR country_iso2 LIKE ?)");
-    const like = `%${q}%`;
-    params.push(like, like, like, like);
+  if (!allComps) {
+    const res = await c.env.DB.prepare(
+      `SELECT
+         COALESCE(s.competition_id, NULLIF(TRIM(s.competition_name), ''), 'Unofficial') AS comp_key,
+         s.competition_id AS competition_id,
+         COALESCE(wc.name, NULLIF(TRIM(s.competition_name), ''), 'Unofficial / Practice') AS competition_name,
+         CASE WHEN s.competition_id IS NOT NULL THEN 1 ELSE 0 END AS is_official,
+         wc.country_iso2 AS country_iso2,
+         wc.city AS city,
+         wc.start_date AS start_date,
+         COUNT(*) AS solve_count,
+         COUNT(DISTINCT s.scramble_id) AS scramble_count,
+         COUNT(DISTINCT s.solver_name) AS solver_count,
+         MAX(COALESCE(wc.start_date, s.solve_date)) AS latest_date,
+         GROUP_CONCAT(DISTINCT s.event) AS events_csv
+       FROM solves s
+       LEFT JOIN wca_competitions wc ON wc.id = s.competition_id
+       GROUP BY COALESCE(s.competition_id, NULLIF(TRIM(s.competition_name), ''), 'Unofficial')`
+    ).all<CompetitionSummaryRow>();
+    allComps = res.results;
+    await c.env.CACHE.put(allKvKey, JSON.stringify(allComps), { expirationTtl: 21600 }); // 6h cache
   }
 
-  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
-  const orderBy =
-    sort === "date_desc"
-      ? "COALESCE(latest_date, '') DESC, solve_count DESC"
-      : "solve_count DESC, COALESCE(latest_date, '') DESC";
+  let officialCount = 0;
+  let nonOfficialCount = 0;
+  for (const comp of allComps) {
+    if (comp.is_official === 1) officialCount++;
+    else nonOfficialCount++;
+  }
 
-  const [countsRow, totalRow, itemsRes] = await Promise.all([
-    c.env.DB.prepare(
-      `${baseCte}
-       SELECT
-         COUNT(*) AS all_count,
-         SUM(CASE WHEN is_official = 1 THEN 1 ELSE 0 END) AS official_count,
-         SUM(CASE WHEN is_official = 0 THEN 1 ELSE 0 END) AS non_official_count
-       FROM grouped`
-    ).first<{ all_count: number; official_count: number; non_official_count: number }>(),
-    c.env.DB.prepare(`${baseCte} SELECT COUNT(*) AS total FROM grouped ${whereSql}`)
-      .bind(...params)
-      .first<{ total: number }>(),
-    c.env.DB.prepare(
-      `${baseCte}
-       SELECT * FROM grouped
-       ${whereSql}
-       ORDER BY ${orderBy}
-       LIMIT ? OFFSET ?`
-    )
-      .bind(...params, limit, offset)
-      .all<CompetitionSummaryRow>(),
-  ]);
+  let filtered = allComps;
+  if (type === "official") filtered = filtered.filter((x) => x.is_official === 1);
+  else if (type === "non-official") filtered = filtered.filter((x) => x.is_official === 0);
 
-  const payload = {
-    items: itemsRes.results,
-    total: totalRow?.total ?? 0,
+  if (q) {
+    filtered = filtered.filter(
+      (x) =>
+        x.competition_name.toLowerCase().includes(q) ||
+        (x.competition_id && x.competition_id.toLowerCase().includes(q)) ||
+        (x.city && x.city.toLowerCase().includes(q)) ||
+        (x.country_iso2 && x.country_iso2.toLowerCase().includes(q))
+    );
+  }
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === "date_desc") {
+      const d = (b.latest_date || "").localeCompare(a.latest_date || "");
+      return d !== 0 ? d : b.solve_count - a.solve_count;
+    }
+    const cDiff = b.solve_count - a.solve_count;
+    return cDiff !== 0 ? cDiff : (b.latest_date || "").localeCompare(a.latest_date || "");
+  });
+
+  const items = sorted.slice(offset, offset + limit);
+
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
+  return c.json({
+    items,
+    total: sorted.length,
     page,
     limit,
     counts: {
-      all: countsRow?.all_count ?? 0,
-      official: countsRow?.official_count ?? 0,
-      non_official: countsRow?.non_official_count ?? 0,
+      all: allComps.length,
+      official: officialCount,
+      non_official: nonOfficialCount,
     },
-  };
-  await c.env.CACHE.put(kvKey, JSON.stringify(payload), { expirationTtl: 1800 });
-  return c.json(payload);
+  });
 });
 
+interface CachedCompDetail {
+  competition: {
+    key: string;
+    id: string | null;
+    name: string;
+    is_official: boolean;
+    country_iso2: string | null;
+    city: string | null;
+    start_date: string | null;
+    end_date: string | null;
+    solve_count: number;
+    scramble_count: number;
+    solver_count: number;
+  };
+  events: Array<{ event: string; count: number }>;
+  podiums: CompetitionPodiumEntry[];
+  solves: Array<
+    SolveRecord & {
+      round_name: string | null;
+      round_order: number;
+      attempt_num: number | null;
+      podium_pos: number | null;
+    }
+  >;
+}
+
+/**
+ * GET /api/competitions/:key
+ * Caches the full enriched competition bundle in KV (TTL 2h) and filters/sorts
+ * by event/sort in JS so switching tabs or views costs 0 D1 reads!
+ */
 competitionsRoutes.get("/:key", async (c) => {
   const key = decodeURIComponent(c.req.param("key")).trim();
   const event = c.req.query("event")?.trim() || "";
   const sort = c.req.query("sort") || "time_asc";
 
-  const isUnofficialBucket = key.toLowerCase() === "unofficial";
+  const ver = await getCacheVersion(c.env.CACHE);
+  const detailKvKey = `api:comp_detail:${ver}:${key}`;
+  let bundle = await c.env.CACHE.get<CachedCompDetail>(detailKvKey, "json");
 
-  const matchWhere = isUnofficialBucket
-    ? "(s.competition_id IS NULL AND (s.competition_name IS NULL OR TRIM(s.competition_name) = ''))"
-    : "(s.competition_id = ? OR s.competition_name = ?)";
-  const matchParams = isUnofficialBucket ? [] : [key, key];
+  if (!bundle) {
+    const isUnofficialBucket = key.toLowerCase() === "unofficial";
+    const matchWhere = isUnofficialBucket
+      ? "(s.competition_id IS NULL AND (s.competition_name IS NULL OR TRIM(s.competition_name) = ''))"
+      : "(s.competition_id = ? OR s.competition_name = ?)";
+    const matchParams = isUnofficialBucket ? [] : [key, key];
 
-  const extraWhere = event ? " AND s.event = ?" : "";
-  const extraParams = event ? [event] : [];
+    const [compMeta, solvesRes] = await Promise.all([
+      isUnofficialBucket
+        ? Promise.resolve(null)
+        : c.env.DB.prepare("SELECT * FROM wca_competitions WHERE id = ? OR name = ? LIMIT 1")
+            .bind(key, key)
+            .first<{
+              id: string;
+              name: string;
+              country_iso2: string | null;
+              city: string | null;
+              start_date: string | null;
+              end_date: string | null;
+            }>(),
+      c.env.DB.prepare(
+        `SELECT
+           s.*,
+           sc.scramble_text,
+           p.avatar_url AS solver_avatar,
+           p.country_iso2 AS solver_country
+         FROM solves s
+         JOIN scrambles sc ON sc.id = s.scramble_id
+         LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+         WHERE ${matchWhere}
+         ORDER BY CASE WHEN s.is_dnf = 1 OR s.time_centis IS NULL THEN 1 ELSE 0 END, s.time_centis ASC
+         LIMIT 500`
+      )
+        .bind(...matchParams)
+        .all<SolveRecord>(),
+    ]);
 
-  let orderBy = "CASE WHEN s.is_dnf = 1 OR s.time_centis IS NULL THEN 1 ELSE 0 END, s.time_centis ASC";
-  if (sort === "date_desc") orderBy = "s.solve_date DESC, s.id DESC";
-  else if (sort === "tps_desc") orderBy = "COALESCE(s.tps, 0) DESC";
+    if (solvesRes.results.length === 0 && !compMeta) {
+      return c.json({ error: "Competition not found" }, 404);
+    }
 
-  const [compMeta, eventsRes, solvesRes] = await Promise.all([
-    isUnofficialBucket
-      ? Promise.resolve(null)
-      : c.env.DB.prepare("SELECT * FROM wca_competitions WHERE id = ? OR name = ? LIMIT 1")
-          .bind(key, key)
-          .first<{
-            id: string;
-            name: string;
-            country_iso2: string | null;
-            city: string | null;
-            start_date: string | null;
-            end_date: string | null;
-          }>(),
-    c.env.DB.prepare(
-      `SELECT s.event, COUNT(*) AS count
-       FROM solves s
-       WHERE ${matchWhere}
-       GROUP BY s.event
-       ORDER BY count DESC`
-    )
-      .bind(...matchParams)
-      .all<{ event: string; count: number }>(),
-    c.env.DB.prepare(
-      `SELECT
-         s.*,
-         sc.scramble_text,
-         p.avatar_url AS solver_avatar,
-         p.country_iso2 AS solver_country,
-         (SELECT COUNT(*) FROM solves s2 WHERE s2.scramble_id = s.scramble_id) AS sibling_count
-       FROM solves s
-       JOIN scrambles sc ON sc.id = s.scramble_id
-       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
-       WHERE ${matchWhere}${extraWhere}
-       ORDER BY ${orderBy}
-       LIMIT 400`
-    )
-      .bind(...matchParams, ...extraParams)
-      .all<SolveRecord>(),
-  ]);
+    // Build event counts & scramble sibling counts in JS (0 extra D1 queries!)
+    const eventCountMap = new Map<string, number>();
+    const scrambleCountMap = new Map<number, number>();
+    for (const s of solvesRes.results) {
+      eventCountMap.set(s.event, (eventCountMap.get(s.event) ?? 0) + 1);
+      scrambleCountMap.set(s.scramble_id, (scrambleCountMap.get(s.scramble_id) ?? 0) + 1);
+    }
+    const eventsList = Array.from(eventCountMap.entries())
+      .map(([ev, count]) => ({ event: ev, count }))
+      .sort((a, b) => b.count - a.count);
 
-  if (solvesRes.results.length === 0 && !compMeta) {
-    return c.json({ error: "Competition not found" }, 404);
-  }
+    const first = solvesRes.results[0];
+    const compId = compMeta?.id ?? first?.competition_id ?? null;
 
-  const first = solvesRes.results[0];
-  const compId = compMeta?.id ?? first?.competition_id ?? null;
+    let podiums: CompetitionPodiumEntry[] = [];
+    const podiumByEventAndWca = new Map<string, number>();
 
-  // Fetch & cache WCA official podiums + round/attempt mapping if this is an official WCA comp
-  let podiums: CompetitionPodiumEntry[] = [];
-  const podiumByEventAndWca = new Map<string, number>();
+    const enrichedSolves = solvesRes.results.map((s) => ({
+      ...s,
+      sibling_count: scrambleCountMap.get(s.scramble_id) ?? 1,
+      round_name: null as string | null,
+      round_order: 99,
+      attempt_num: null as number | null,
+      podium_pos: null as number | null,
+    }));
 
-  const enrichedSolves = solvesRes.results.map((s) => ({
-    ...s,
-    round_name: null as string | null,
-    round_order: 99,
-    attempt_num: null as number | null,
-    podium_pos: null as number | null,
-  }));
+    if (compId) {
+      const solverWcaIds = new Set(
+        solvesRes.results.map((s) => s.solver_wca_id).filter((id): id is string => Boolean(id))
+      );
+      const wcaData = await getWcaCompetitionData(c.env, compId, solverWcaIds);
 
-  if (compId) {
-    const solverWcaIds = new Set(
-      solvesRes.results.map((s) => s.solver_wca_id).filter((id): id is string => Boolean(id))
-    );
-    const wcaData = await getWcaCompetitionData(c.env, compId, solverWcaIds);
-
-    if (wcaData) {
-      // Load avatars for podium medalists from our local wca_persons table
-      const podiumWcaIds = Array.from(new Set(wcaData.podiums.map((p) => p.wca_id)));
-      const avatarMap = new Map<string, string | null>();
-      if (podiumWcaIds.length > 0) {
-        const placeholders = podiumWcaIds.map(() => "?").join(", ");
-        const persons = await c.env.DB.prepare(
-          `SELECT wca_id, avatar_url FROM wca_persons WHERE wca_id IN (${placeholders})`
-        )
-          .bind(...podiumWcaIds)
-          .all<{ wca_id: string; avatar_url: string | null }>();
-        for (const p of persons.results) {
-          avatarMap.set(p.wca_id, p.avatar_url);
-        }
-      }
-
-      // Count how many recons each medalist has in this competition+event
-      const reconCounts = new Map<string, number>();
-      for (const s of solvesRes.results) {
-        if (s.solver_wca_id) {
-          const k = `${s.event}::${s.solver_wca_id}`;
-          reconCounts.set(k, (reconCounts.get(k) ?? 0) + 1);
-        }
-      }
-
-      const relevantEvents = new Set(eventsRes.results.map((e) => e.event));
-      podiums = wcaData.podiums
-        .filter((p) => (event ? p.event === event : relevantEvents.has(p.event)))
-        .map((p) => {
-          const k = `${p.event}::${p.wca_id}`;
-          podiumByEventAndWca.set(k, p.pos);
-          return {
-            ...p,
-            avatar_url: avatarMap.get(p.wca_id) ?? null,
-            recon_count: reconCounts.get(k) ?? 0,
-          };
-        });
-
-      // Match each solve's time_centis against WCA official round attempts!
-      for (const s of enrichedSolves) {
-        if (!s.solver_wca_id) continue;
-        const k = `${s.event}::${s.solver_wca_id}`;
-        s.podium_pos = podiumByEventAndWca.get(k) ?? null;
-
-        const rounds = wcaData.roundsBySolver[k];
-        if (!rounds || !s.time_centis) continue;
-
-        // Sort finals first so if a time happened in Final and R1, prefer Final
-        const sortedRounds = [...rounds].sort((a, b) => a.round_order - b.round_order);
-        for (const r of sortedRounds) {
-          const idx = r.attempts.findIndex((a) => a === s.time_centis);
-          if (idx >= 0) {
-            s.round_name = r.round_name;
-            s.round_order = r.round_order;
-            s.attempt_num = idx + 1;
-            break;
+      if (wcaData) {
+        const podiumWcaIds = Array.from(new Set(wcaData.podiums.map((p) => p.wca_id)));
+        const avatarMap = new Map<string, string | null>();
+        if (podiumWcaIds.length > 0) {
+          const placeholders = podiumWcaIds.map(() => "?").join(", ");
+          const persons = await c.env.DB.prepare(
+            `SELECT wca_id, avatar_url FROM wca_persons WHERE wca_id IN (${placeholders})`
+          )
+            .bind(...podiumWcaIds)
+            .all<{ wca_id: string; avatar_url: string | null }>();
+          for (const p of persons.results) {
+            avatarMap.set(p.wca_id, p.avatar_url);
           }
         }
-      }
 
-      // Propagate matched round/attempt across solves sharing the exact same scramble_id!
-      const scrambleRoundMap = new Map<number, { round_name: string; round_order: number; attempt_num: number | null }>();
-      for (const s of enrichedSolves) {
-        if (s.round_name && !scrambleRoundMap.has(s.scramble_id)) {
-          scrambleRoundMap.set(s.scramble_id, {
-            round_name: s.round_name,
-            round_order: s.round_order,
-            attempt_num: s.attempt_num,
-          });
+        const reconCounts = new Map<string, number>();
+        for (const s of solvesRes.results) {
+          if (s.solver_wca_id) {
+            const k = `${s.event}::${s.solver_wca_id}`;
+            reconCounts.set(k, (reconCounts.get(k) ?? 0) + 1);
+          }
         }
-      }
-      for (const s of enrichedSolves) {
-        if (!s.round_name) {
-          const inferred = scrambleRoundMap.get(s.scramble_id);
-          if (inferred) {
-            s.round_name = inferred.round_name;
-            s.round_order = inferred.round_order;
-            s.attempt_num = inferred.attempt_num;
+
+        const relevantEvents = new Set(eventsList.map((e) => e.event));
+        podiums = wcaData.podiums
+          .filter((p) => relevantEvents.has(p.event))
+          .map((p) => {
+            const k = `${p.event}::${p.wca_id}`;
+            podiumByEventAndWca.set(k, p.pos);
+            return {
+              ...p,
+              avatar_url: avatarMap.get(p.wca_id) ?? null,
+              recon_count: reconCounts.get(k) ?? 0,
+            };
+          });
+
+        for (const s of enrichedSolves) {
+          if (!s.solver_wca_id) continue;
+          const k = `${s.event}::${s.solver_wca_id}`;
+          s.podium_pos = podiumByEventAndWca.get(k) ?? null;
+
+          const rounds = wcaData.roundsBySolver[k];
+          if (!rounds || !s.time_centis) continue;
+
+          const sortedRounds = [...rounds].sort((a, b) => a.round_order - b.round_order);
+          for (const r of sortedRounds) {
+            const idx = r.attempts.findIndex((a) => a === s.time_centis);
+            if (idx >= 0) {
+              s.round_name = r.round_name;
+              s.round_order = r.round_order;
+              s.attempt_num = idx + 1;
+              break;
+            }
+          }
+        }
+
+        const scrambleRoundMap = new Map<
+          number,
+          { round_name: string; round_order: number; attempt_num: number | null }
+        >();
+        for (const s of enrichedSolves) {
+          if (s.round_name && !scrambleRoundMap.has(s.scramble_id)) {
+            scrambleRoundMap.set(s.scramble_id, {
+              round_name: s.round_name,
+              round_order: s.round_order,
+              attempt_num: s.attempt_num,
+            });
+          }
+        }
+        for (const s of enrichedSolves) {
+          if (!s.round_name) {
+            const inferred = scrambleRoundMap.get(s.scramble_id);
+            if (inferred) {
+              s.round_name = inferred.round_name;
+              s.round_order = inferred.round_order;
+              s.attempt_num = inferred.attempt_num;
+            }
           }
         }
       }
     }
+
+    const uniqueSolvers = new Set(enrichedSolves.map((s) => s.solver_name)).size;
+    bundle = {
+      competition: {
+        key,
+        id: compId,
+        name: isUnofficialBucket
+          ? "Unofficial / Practice"
+          : compMeta?.name ?? first?.competition_name ?? key,
+        is_official: Boolean(compId),
+        country_iso2: compMeta?.country_iso2 ?? null,
+        city: compMeta?.city ?? null,
+        start_date: compMeta?.start_date ?? first?.solve_date ?? null,
+        end_date: compMeta?.end_date ?? null,
+        solve_count: enrichedSolves.length,
+        scramble_count: scrambleCountMap.size,
+        solver_count: uniqueSolvers,
+      },
+      events: eventsList,
+      podiums,
+      solves: enrichedSolves,
+    };
+
+    await c.env.CACHE.put(detailKvKey, JSON.stringify(bundle), { expirationTtl: 7200 });
   }
 
-  const uniqueScrambles = new Set(enrichedSolves.map((s) => s.scramble_id)).size;
-  const uniqueSolvers = new Set(enrichedSolves.map((s) => s.solver_name)).size;
+  // Filter & sort in JS in < 0.2ms (0 D1 reads!)
+  let solves = event ? bundle.solves.filter((s) => s.event === event) : bundle.solves;
+  solves = [...solves].sort((a, b) => {
+    if (sort === "date_desc") return (b.solve_date || "").localeCompare(a.solve_date || "") || b.id - a.id;
+    if (sort === "tps_desc") return (b.tps ?? 0) - (a.tps ?? 0);
+    const aDnf = a.is_dnf === 1 || a.time_centis === null ? 1 : 0;
+    const bDnf = b.is_dnf === 1 || b.time_centis === null ? 1 : 0;
+    if (aDnf !== bDnf) return aDnf - bDnf;
+    return (a.time_centis ?? 999999) - (b.time_centis ?? 999999);
+  });
 
+  const podiums = event ? bundle.podiums.filter((p) => p.event === event) : bundle.podiums;
+
+  c.header("Cache-Control", "public, max-age=120, s-maxage=600");
   return c.json({
-    competition: {
-      key,
-      id: compId,
-      name: isUnofficialBucket
-        ? "Unofficial / Practice"
-        : compMeta?.name ?? first?.competition_name ?? key,
-      is_official: Boolean(compId),
-      country_iso2: compMeta?.country_iso2 ?? null,
-      city: compMeta?.city ?? null,
-      start_date: compMeta?.start_date ?? first?.solve_date ?? null,
-      end_date: compMeta?.end_date ?? null,
-      solve_count: enrichedSolves.length,
-      scramble_count: uniqueScrambles,
-      solver_count: uniqueSolvers,
-    },
-    events: eventsRes.results,
+    competition: bundle.competition,
+    events: bundle.events,
     podiums,
-    solves: enrichedSolves,
+    solves,
   });
 });
