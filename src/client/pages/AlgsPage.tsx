@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Layers, Search, User, X } from "lucide-react";
-import { TwistyCube } from "../components/TwistyCube";
+import { LastLayerDiagram } from "../components/LastLayerDiagram";
 
 interface AlgListItem {
   category: string;
@@ -180,14 +180,10 @@ export function AlgsPage() {
           <div className="mb-4 flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
               {detail?.preview_alg && (
-                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  <TwistyCube
-                    puzzle="3x3x3"
+                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
+                  <LastLayerDiagram
                     alg={detail.preview_alg}
-                    setupAnchor="end"
-                    visualization="experimental-2D-LL"
-                    controlPanel="none"
-                    background="none"
+                    mode={detail.category === "OLL" ? "OLL" : "PLL"}
                     className="h-full w-full"
                   />
                 </div>
@@ -291,15 +287,11 @@ export function AlgsPage() {
                   : "border-zinc-800/80 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/70"
               }`}
             >
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                {item.preview_alg && (item.category === "OLL" || item.category === "PLL") ? (
-                  <TwistyCube
-                    puzzle="3x3x3"
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-1.5">
+                {item.preview_alg ? (
+                  <LastLayerDiagram
                     alg={item.preview_alg}
-                    setupAnchor="end"
-                    visualization="experimental-2D-LL"
-                    controlPanel="none"
-                    background="none"
+                    mode={item.category === "OLL" ? "OLL" : "PLL"}
                     className="h-full w-full"
                   />
                 ) : (
