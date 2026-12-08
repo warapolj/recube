@@ -88,15 +88,18 @@ export function SolvesPage() {
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [solverDropdownOpen]);
 
-  // Fetch first page of matching solvers from D1 when opened or query changes
+  // Fetch first page of matching solvers from D1 when opened or filters/query change
   useEffect(() => {
     if (!solverDropdownOpen) return;
     let cancelled = false;
+    setSolverResults([]);
     const timer = setTimeout(() => {
       setSolverLoading(true);
       const params = new URLSearchParams({ limit: "30", offset: "0" });
       if (solverQuery.trim()) params.set("q", solverQuery.trim());
       if (country) params.set("country", country);
+      if (event) params.set("event", event);
+      if (method) params.set("method", method);
       fetch(`/api/solves/solvers?${params.toString()}`)
         .then(
           (r) =>
@@ -112,12 +115,12 @@ export function SolvesPage() {
         .catch(() => {
           if (!cancelled) setSolverLoading(false);
         });
-    }, 180);
+    }, 150);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [solverQuery, solverDropdownOpen, country]);
+  }, [solverQuery, solverDropdownOpen, country, event, method]);
 
   const loadMoreSolvers = () => {
     if (solverLoading || !solverHasMore) return;
@@ -128,6 +131,8 @@ export function SolvesPage() {
     });
     if (solverQuery.trim()) params.set("q", solverQuery.trim());
     if (country) params.set("country", country);
+    if (event) params.set("event", event);
+    if (method) params.set("method", method);
     fetch(`/api/solves/solvers?${params.toString()}`)
       .then(
         (r) =>

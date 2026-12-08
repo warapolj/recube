@@ -13,6 +13,8 @@ export const solvesRoutes = new Hono<AppEnv>();
 solvesRoutes.get("/solvers", async (c) => {
   const q = c.req.query("q")?.trim() || "";
   const country = c.req.query("country")?.trim().toUpperCase() || "";
+  const event = c.req.query("event")?.trim() || "";
+  const method = c.req.query("method")?.trim() || "";
   const limit = Math.min(50, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = Math.max(0, parseInt(c.req.query("offset") || "0", 10));
 
@@ -25,6 +27,14 @@ solvesRoutes.get("/solvers", async (c) => {
   if (country) {
     whereParts.push("UPPER(p.country_iso2) = ?");
     params.push(country);
+  }
+  if (event) {
+    whereParts.push("s.event = ?");
+    params.push(event);
+  }
+  if (method) {
+    whereParts.push("LOWER(s.method) = LOWER(?)");
+    params.push(method);
   }
   const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
 
@@ -154,8 +164,23 @@ solvesRoutes.get("/", async (c) => {
     .bind(...params, limit, offset)
     .all<SolveRecord>();
 
-  const solverCountryWhere = country ? "WHERE UPPER(p.country_iso2) = ?" : "";
-  const solverCountryParams = country ? [country] : [];
+  const solverFacetWhereParts: string[] = [];
+  const solverFacetParams: unknown[] = [];
+  if (country) {
+    solverFacetWhereParts.push("UPPER(p.country_iso2) = ?");
+    solverFacetParams.push(country);
+  }
+  if (event) {
+    solverFacetWhereParts.push("s.event = ?");
+    solverFacetParams.push(event);
+  }
+  if (method) {
+    solverFacetWhereParts.push("LOWER(s.method) = LOWER(?)");
+    solverFacetParams.push(method);
+  }
+  const solverCountryWhere =
+    solverFacetWhereParts.length > 0 ? `WHERE ${solverFacetWhereParts.join(" AND ")}` : "";
+  const solverCountryParams = solverFacetParams;
 
   const [eventsFacet, methodsFacet, solversFacet, countriesFacet, totalSolversRow] = await Promise.all([
     c.env.DB.prepare("SELECT event, COUNT(*) as count FROM solves GROUP BY event ORDER BY count DESC").all<{
