@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Layers, Search, User, X } from "lucide-react";
+import { Layers, Search, X } from "lucide-react";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
+import { SolverAvatar } from "../components/SolverAvatar";
 
 interface AlgListItem {
   category: string;
@@ -26,6 +27,7 @@ interface AlgCaseDetail {
     solvers: Array<{
       solver_name: string;
       solver_wca_id: string | null;
+      solver_avatar?: string | null;
       uses: number;
       solves: Array<{
         id: number;
@@ -243,9 +245,9 @@ export function AlgsPage() {
                       {v.solvers.map((sv) => (
                         <div
                           key={sv.solver_name}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 py-1 pl-1.5 pr-2.5 text-xs"
                         >
-                          <User className="h-3 w-3 text-zinc-500" />
+                          <SolverAvatar name={sv.solver_name} avatarUrl={sv.solver_avatar} size="xs" />
                           <span className="font-medium text-zinc-200">{sv.solver_name}</span>
                           <span className="text-zinc-500">({sv.uses}×)</span>
                           {sv.solves[0] && (

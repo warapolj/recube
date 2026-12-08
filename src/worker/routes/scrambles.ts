@@ -67,7 +67,11 @@ scramblesRoutes.get("/:id", async (c) => {
   if (!scramble) return c.json({ error: "Scramble not found" }, 404);
 
   const solves = await c.env.DB.prepare(
-    `SELECT * FROM solves WHERE scramble_id = ? ORDER BY COALESCE(time_centis, 999999) ASC`
+    `SELECT s.*, p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country
+     FROM solves s
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+     WHERE s.scramble_id = ?
+     ORDER BY COALESCE(s.time_centis, 999999) ASC`
   )
     .bind(id)
     .all<SolveRecord>();

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowUpDown, GitCompareArrows, Play, Search, SlidersHorizontal, Sparkles, User } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
+import { SolverAvatar } from "../components/SolverAvatar";
 import type { SolveRecord } from "../../shared/types";
 
 interface SolvesResponse {
@@ -12,7 +13,7 @@ interface SolvesResponse {
   facets: {
     events: Array<{ event: string; count: number }>;
     methods: Array<{ method: string; count: number }>;
-    solvers: Array<{ solver_name: string; solver_wca_id: string | null; count: number }>;
+    solvers: Array<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>;
   };
 }
 
@@ -203,13 +204,14 @@ export function SolvesPage() {
                 key={s.solver_name}
                 type="button"
                 onClick={() => updateParam("solver", solver === s.solver_name ? "" : s.solver_name)}
-                className={`rounded-md px-2.5 py-1 text-xs transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1.5 pr-2.5 text-xs transition ${
                   solver === s.solver_name
                     ? "bg-emerald-500 text-zinc-950 font-medium"
-                    : "bg-zinc-950 text-zinc-400 ring-1 ring-zinc-800 hover:text-zinc-200"
+                    : "bg-zinc-950 text-zinc-300 ring-1 ring-zinc-800 hover:text-white"
                 }`}
               >
-                {s.solver_name}
+                <SolverAvatar name={s.solver_name} avatarUrl={s.solver_avatar} size="xs" />
+                <span>{s.solver_name}</span>
               </button>
             ))}
           </div>
@@ -274,8 +276,9 @@ export function SolvesPage() {
                       </span>
                     </td>
                     <td data-label="Solver" className="px-4 py-3 font-medium text-zinc-100">
-                      <Link to={`/solve/${solve.id}`} className="hover:text-emerald-300">
-                        {solve.solver_name}
+                      <Link to={`/solve/${solve.id}`} className="inline-flex items-center gap-2 hover:text-emerald-300">
+                        <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="sm" />
+                        <span className="truncate">{solve.solver_name}</span>
                       </Link>
                       {solve.solver_wca_id && (
                         <span className="ml-1.5 font-mono text-[11px] text-zinc-500">

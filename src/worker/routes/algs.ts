@@ -110,9 +110,11 @@ algsRoutes.get("/:category/:caseName", async (c) => {
        a.*,
        s.time_display,
        s.solve_date,
-       s.competition_name
+       s.competition_name,
+       p.avatar_url AS solver_avatar
      FROM alg_occurrences a
      JOIN solves s ON s.id = a.solve_id
+     LEFT JOIN wca_persons p ON p.wca_id = a.solver_wca_id
      WHERE a.category = ? AND a.case_name = ?
      ORDER BY s.solve_date DESC, a.id DESC`
   )
@@ -129,6 +131,7 @@ algsRoutes.get("/:category/:caseName", async (c) => {
       move_count: number | null;
       solver_name: string;
       solver_wca_id: string | null;
+      solver_avatar: string | null;
       event: string;
       time_display: string;
       solve_date: string | null;
@@ -147,6 +150,7 @@ algsRoutes.get("/:category/:caseName", async (c) => {
         {
           solver_name: string;
           solver_wca_id: string | null;
+          solver_avatar: string | null;
           uses: number;
           solves: Array<{ id: number; time_display: string; raw_alg: string; competition_name: string | null }>;
         }
@@ -172,6 +176,7 @@ algsRoutes.get("/:category/:caseName", async (c) => {
       sv = {
         solver_name: occ.solver_name,
         solver_wca_id: occ.solver_wca_id,
+        solver_avatar: occ.solver_avatar,
         uses: 0,
         solves: [],
       };

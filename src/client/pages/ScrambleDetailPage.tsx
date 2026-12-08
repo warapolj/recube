@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { Plus } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
+import { SolverAvatar } from "../components/SolverAvatar";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, type ScrambleRecord, type SolveRecord } from "../../shared/types";
 
@@ -98,16 +99,19 @@ export function ScrambleDetailPage() {
                 >
                   <div>
                     <div className="mb-3 flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
-                      <div>
-                        <Link
-                          to={`/solve/${solve.id}`}
-                          className="text-base font-bold text-white hover:text-emerald-300"
-                        >
-                          {solve.solver_name}
-                        </Link>
-                        <div className="text-xs text-zinc-400">
-                          {solve.method || "—"} · {solve.stm ?? parsed.totalStm} STM ·{" "}
-                          {solve.tps ? `${solve.tps.toFixed(2)} TPS` : "—"}
+                      <div className="flex items-center gap-2.5">
+                        <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
+                        <div>
+                          <Link
+                            to={`/solve/${solve.id}`}
+                            className="text-base font-bold text-white hover:text-emerald-300"
+                          >
+                            {solve.solver_name}
+                          </Link>
+                          <div className="text-xs text-zinc-400">
+                            {solve.method || "—"} · {solve.stm ?? parsed.totalStm} STM ·{" "}
+                            {solve.tps ? `${solve.tps.toFixed(2)} TPS` : "—"}
+                          </div>
                         </div>
                       </div>
                       <Link

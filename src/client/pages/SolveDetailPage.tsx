@@ -4,6 +4,7 @@ import { BarChart3, Copy, ExternalLink, GitCompareArrows, Layers, Plus, Video } 
 import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
+import { SolverAvatar } from "../components/SolverAvatar";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
   eventToTwistyPuzzle,
@@ -17,6 +18,7 @@ interface SolveDetailResponse {
     id: number;
     solver_name: string;
     solver_wca_id: string | null;
+    solver_avatar?: string | null;
     time_display: string;
     method: string | null;
     stm: number | null;
@@ -136,7 +138,14 @@ export function SolveDetailPage() {
       {/* Solve title header */}
       <section className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5">
+          <div className="flex items-start gap-4">
+            <SolverAvatar
+              name={solve.solver_name}
+              avatarUrl={solve.solver_avatar}
+              size="lg"
+              className="mt-1"
+            />
+            <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
                 {solve.event}
@@ -182,6 +191,7 @@ export function SolveDetailPage() {
                 <span className="text-zinc-500"> · Reconstructed by {solve.reconstructor}</span>
               )}
             </p>
+            </div>
           </div>
 
           <div className="flex gap-3">
@@ -456,15 +466,18 @@ export function SolveDetailPage() {
               <Link
                 key={sib.id}
                 to={`/solve/${sib.id}`}
-                className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 transition hover:border-emerald-500/40"
+                className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 transition hover:border-emerald-500/40"
               >
-                <div>
-                  <div className="font-medium text-zinc-100">{sib.solver_name}</div>
-                  <div className="text-xs text-zinc-500">
-                    {sib.method || "—"} · {sib.stm ?? "—"} STM · {sib.tps ? `${sib.tps} TPS` : "—"}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <SolverAvatar name={sib.solver_name} avatarUrl={sib.solver_avatar} size="md" />
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-zinc-100">{sib.solver_name}</div>
+                    <div className="text-xs text-zinc-500">
+                      {sib.method || "—"} · {sib.stm ?? "—"} STM · {sib.tps ? `${sib.tps} TPS` : "—"}
+                    </div>
                   </div>
                 </div>
-                <span className="font-mono text-base font-bold text-emerald-400">
+                <span className="shrink-0 font-mono text-base font-bold text-emerald-400">
                   {sib.time_display}
                 </span>
               </Link>

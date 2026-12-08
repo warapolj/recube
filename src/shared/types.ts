@@ -33,6 +33,8 @@ export interface SolveRecord {
   event: string;
   solver_name: string;
   solver_wca_id: string | null;
+  solver_avatar?: string | null;
+  solver_country?: string | null;
   time_centis: number | null;
   time_display: string;
   is_dnf: number;
@@ -65,6 +67,8 @@ export interface AlgOccurrenceRecord {
   move_count: number | null;
   solver_name: string;
   solver_wca_id: string | null;
+  solver_avatar?: string | null;
+  solver_country?: string | null;
   event: string;
   created_at: string;
 }

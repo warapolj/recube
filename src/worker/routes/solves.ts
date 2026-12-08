@@ -65,9 +65,12 @@ solvesRoutes.get("/", async (c) => {
     `SELECT
        s.*,
        sc.scramble_text,
+       p.avatar_url AS solver_avatar,
+       p.country_iso2 AS solver_country,
        (SELECT COUNT(*) FROM solves s2 WHERE s2.scramble_id = s.scramble_id) AS sibling_count
      FROM solves s
      JOIN scrambles sc ON sc.id = s.scramble_id
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
      ${whereSql}
      ORDER BY ${orderBy}
      LIMIT ? OFFSET ?`
@@ -84,8 +87,13 @@ solvesRoutes.get("/", async (c) => {
       "SELECT method, COUNT(*) as count FROM solves WHERE method IS NOT NULL AND method != '' GROUP BY method ORDER BY count DESC"
     ).all<{ method: string; count: number }>(),
     c.env.DB.prepare(
-      "SELECT solver_name, solver_wca_id, COUNT(*) as count FROM solves GROUP BY solver_name ORDER BY count DESC LIMIT 40"
-    ).all<{ solver_name: string; solver_wca_id: string | null; count: number }>(),
+      `SELECT s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, COUNT(*) as count
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       GROUP BY s.solver_name
+       ORDER BY count DESC
+       LIMIT 40`
+    ).all<{ solver_name: string; solver_wca_id: string | null; solver_avatar: string | null; count: number }>(),
   ]);
 
   return c.json({
@@ -106,9 +114,11 @@ solvesRoutes.get("/:id", async (c) => {
   if (Number.isNaN(id)) return c.json({ error: "Invalid solve ID" }, 400);
 
   const solve = await c.env.DB.prepare(
-    `SELECT s.*, sc.scramble_text, sc.competition_id AS scramble_comp_id, sc.competition_name AS scramble_comp_name, sc.round_name AS scramble_round
+    `SELECT s.*, sc.scramble_text, sc.competition_id AS scramble_comp_id, sc.competition_name AS scramble_comp_name, sc.round_name AS scramble_round,
+            p.avatar_url AS solver_avatar, p.country_iso2 AS solver_country
      FROM solves s
      JOIN scrambles sc ON sc.id = s.scramble_id
+     LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
      WHERE s.id = ?`
   )
     .bind(id)
@@ -118,10 +128,11 @@ solvesRoutes.get("/:id", async (c) => {
 
   const [siblings, algs] = await Promise.all([
     c.env.DB.prepare(
-      `SELECT id, solver_name, solver_wca_id, time_display, time_centis, method, stm, tps, solve_date, reconstructor
-       FROM solves
-       WHERE scramble_id = ? AND id != ?
-       ORDER BY COALESCE(time_centis, 999999) ASC`
+      `SELECT s.id, s.solver_name, s.solver_wca_id, p.avatar_url AS solver_avatar, s.time_display, s.time_centis, s.method, s.stm, s.tps, s.solve_date, s.reconstructor
+       FROM solves s
+       LEFT JOIN wca_persons p ON p.wca_id = s.solver_wca_id
+       WHERE s.scramble_id = ? AND s.id != ?
+       ORDER BY COALESCE(s.time_centis, 999999) ASC`
     )
       .bind(solve.scramble_id, solve.id)
       .all(),
