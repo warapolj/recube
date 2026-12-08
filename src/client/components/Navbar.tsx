@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Box, GitCompareArrows, Layers, Menu, Plus, Trophy, X } from "lucide-react";
+import { BookOpen, Box, Dumbbell, GitCompareArrows, Layers, Menu, Plus, Trophy, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/", label: "Solves", icon: Box },
   { to: "/competitions", label: "Competitions", icon: Trophy },
   { to: "/scrambles", label: "Scrambles", icon: GitCompareArrows },
   { to: "/algs", label: "Algorithms", icon: Layers },
+  { to: "/trainer", label: "Trainer", icon: Dumbbell },
+  { to: "/learn", label: "Learn", icon: BookOpen },
 ];
 
 export function Navbar() {
@@ -36,7 +38,7 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
             const active = isActive(to);
             return (
@@ -71,7 +73,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-300 hover:bg-zinc-900 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-300 hover:bg-zinc-900 lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -79,7 +81,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <nav aria-label="Mobile" className="border-t border-zinc-800 bg-zinc-950 px-4 py-3 md:hidden">
+        <nav aria-label="Mobile" className="border-t border-zinc-800 bg-zinc-950 px-4 py-3 lg:hidden">
           <ul className="space-y-1">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
               const active = isActive(to);

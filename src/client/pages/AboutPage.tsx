@@ -113,7 +113,23 @@ export function AboutPage() {
               >
                 @cubing/icons
               </a>
-              , built with React, Hono, and Cloudflare Workers.
+              . Curated algorithm references draw from standard speedcubing community resources including{" "}
+              <a href="https://speedcubedb.com" target="_blank" rel="noreferrer" className="text-zinc-200 underline">
+                SpeedCubeDB
+              </a>
+              ,{" "}
+              <a href="https://www.speedsolving.com/wiki/" target="_blank" rel="noreferrer" className="text-zinc-200 underline">
+                SpeedSolving Wiki
+              </a>
+              ,{" "}
+              <a href="https://www.speedcubingtips.eu/" target="_blank" rel="noreferrer" className="text-zinc-200 underline">
+                SpeedCubingTips
+              </a>
+              , and{" "}
+              <a href="https://cfop.gg" target="_blank" rel="noreferrer" className="text-zinc-200 underline">
+                cfop.gg
+              </a>
+              .
             </p>
           </div>
         </div>

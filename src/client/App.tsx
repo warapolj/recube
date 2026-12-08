@@ -9,6 +9,8 @@ import { AlgsPage } from "./pages/AlgsPage";
 import { CompetitionsPage } from "./pages/CompetitionsPage";
 import { CompetitionDetailPage } from "./pages/CompetitionDetailPage";
 import { AboutPage } from "./pages/AboutPage";
+import { LearnPage } from "./pages/LearnPage";
+import { TrainerPage } from "./pages/TrainerPage";
 
 export function App() {
   return (
@@ -23,6 +25,8 @@ export function App() {
             <Route path="/scrambles" element={<ScramblesPage />} />
             <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
             <Route path="/algs" element={<AlgsPage />} />
+            <Route path="/trainer" element={<TrainerPage />} />
+            <Route path="/learn" element={<LearnPage />} />
             <Route path="/competitions" element={<CompetitionsPage />} />
             <Route path="/competition/:key" element={<CompetitionDetailPage />} />
             <Route path="/about" element={<AboutPage />} />

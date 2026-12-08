@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Layers, Search, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Dumbbell, Layers, Search, X } from "lucide-react";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { CubeLoader } from "../components/CubeLoader";
+import { useAlgSheet } from "../hooks/useAlgSheet";
 
 interface AlgListItem {
   category: string;
@@ -53,6 +54,7 @@ export function AlgsPage() {
   const [detail, setDetail] = useState<AlgCaseDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const { isPinned, togglePin } = useAlgSheet();
 
   const isDrawerOpen = Boolean(selectedCase);
 
@@ -141,11 +143,20 @@ export function AlgsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Algorithm Library</h1>
-        <p className="text-sm text-zinc-400">
-          Real OLL, PLL, ZBLL, and COLL algorithms automatically extracted from solve reconstructions and mapped to the cubers who use them in competition.
-        </p>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Algorithm Library</h1>
+          <p className="text-sm text-zinc-400">
+            Real OLL, PLL, ZBLL, and COLL algorithms automatically extracted from solve reconstructions and mapped to the cubers who use them in competition.
+          </p>
+        </div>
+        <Link
+          to="/trainer"
+          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 sm:self-auto"
+        >
+          <Dumbbell className="h-3.5 w-3.5" />
+          Practice in Trainer
+        </Link>
       </div>
 
       {/* Category tabs & search */}
@@ -255,11 +266,42 @@ export function AlgsPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <code className="text-sm font-semibold text-zinc-100">{v.normalized_alg}</code>
-                    <div className="flex items-center gap-3 text-xs text-zinc-400">
+                    <div className="flex items-center gap-2.5 text-xs text-zinc-400">
                       <span className="font-mono">{v.move_count} STM</span>
                       <span className="font-mono font-semibold text-emerald-400">
                         {v.uses}× ({pct}%)
                       </span>
+                      {detail && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            togglePin({
+                              id: `pro-${detail.category}-${detail.case_name}-${v.normalized_alg}`,
+                              name: detail.case_name,
+                              category: detail.category,
+                              alg: v.normalized_alg,
+                              diagramMode: detail.category === "OLL" ? "OLL" : "PLL",
+                              proCategory: detail.category,
+                              proCaseName: detail.case_name,
+                            })
+                          }
+                          title="Pin to My Alg Sheet"
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                            isPinned(`pro-${detail.category}-${detail.case_name}-${v.normalized_alg}`)
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                              : "border-zinc-700 bg-zinc-950 text-zinc-300 hover:bg-zinc-800"
+                          }`}
+                        >
+                          {isPinned(`pro-${detail.category}-${detail.case_name}-${v.normalized_alg}`) ? (
+                            <BookmarkCheck className="h-3 w-3" />
+                          ) : (
+                            <Bookmark className="h-3 w-3" />
+                          )}
+                          {isPinned(`pro-${detail.category}-${detail.case_name}-${v.normalized_alg}`)
+                            ? "Pinned"
+                            : "Pin"}
+                        </button>
+                      )}
                     </div>
                   </div>
 
