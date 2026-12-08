@@ -6,6 +6,7 @@ import { BackButton } from "../components/BackButton";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
+import { RecordBadges } from "../components/ui";
 import { countryToFlag, countryToName } from "../../shared/countries";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
@@ -208,7 +209,7 @@ export function SolveDetailPage() {
               </Link>
               {solve.solver_country && (
                 <Link
-                  to={`/?country=${encodeURIComponent(solve.solver_country)}`}
+                  to={`/recons?country=${encodeURIComponent(solve.solver_country)}`}
                   title={`Filter solves from ${countryToName(solve.solver_country)}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-0.5 text-xs font-medium text-zinc-300 hover:border-emerald-500/40"
                 >
@@ -227,7 +228,10 @@ export function SolveDetailPage() {
                   <ExternalLink className="h-3 w-3" />
                 </a>
               )}
-              <span className="font-mono text-emerald-400">{solve.time_display}</span>
+              <span className="inline-flex items-center gap-2 font-mono text-emerald-400">
+                <span>{solve.time_display}</span>
+                <RecordBadges tags={solve.tags} size="sm" />
+              </span>
             </h1>
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-zinc-400">
               <Link

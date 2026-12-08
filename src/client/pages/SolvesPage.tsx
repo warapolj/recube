@@ -20,6 +20,7 @@ import { ModernSelect } from "../components/ModernSelect";
 import { SolverAvatar } from "../components/SolverAvatar";
 import { EventBadge, EventIcon } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
+import { RecordBadges } from "../components/ui";
 import { countryToFlag, countryToName } from "../../shared/countries";
 import { formatEventLabel, type SolveRecord } from "../../shared/types";
 
@@ -598,12 +599,15 @@ export function SolvesPage() {
                     </Link>
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Link
-                        to={`/solve/${solve.id}`}
-                        className="font-mono text-lg font-bold leading-none text-emerald-400 hover:underline"
-                      >
-                        {solve.time_display}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <RecordBadges tags={solve.tags} size="xs" />
+                        <Link
+                          to={`/solve/${solve.id}`}
+                          className="font-mono text-lg font-bold leading-none text-emerald-400 hover:underline"
+                        >
+                          {solve.time_display}
+                        </Link>
+                      </div>
                       <div className="flex items-center gap-1">
                         <EventBadge event={solve.event} className="text-[11px]" />
                         {solve.method && (
@@ -688,10 +692,13 @@ export function SolvesPage() {
                   <tbody className="divide-y divide-zinc-800/60">
                     {data.items.map((solve) => (
                       <tr key={solve.id} className="group transition hover:bg-zinc-800/40">
-                        <td className="px-4 py-3 font-mono font-bold text-emerald-400">
-                          <Link to={`/solve/${solve.id}`} className="hover:underline">
-                            {solve.time_display}
-                          </Link>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-emerald-400">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link to={`/solve/${solve.id}`} className="hover:underline">
+                              {solve.time_display}
+                            </Link>
+                            <RecordBadges tags={solve.tags} size="xs" />
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <EventBadge event={solve.event} />

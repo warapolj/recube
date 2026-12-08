@@ -195,7 +195,7 @@ solvesRoutes.get("/", async (c) => {
   else if (sort === "stm_asc") orderBy = "COALESCE(s.stm, 9999) ASC";
 
   // Cache facets separately (by filter signature, independent of page & sort!) so paging costs ~30 row reads instead of 5 full scans!
-  const facetsKvKey = `api:solves_facets:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${competition}|${q.toLowerCase()}`;
+  const facetsKvKey = `api:solves_facets:${ver}:${event}|${solverParam}|${country}|${method.toLowerCase()}|${record}|${competition}|${q.toLowerCase()}`;
   const cachedFacets = await c.env.CACHE.get<{
     total: number;
     total_solvers: number;

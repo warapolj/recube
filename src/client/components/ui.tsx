@@ -181,3 +181,115 @@ export function ReconsSubNav() {
     </div>
   );
 }
+
+export interface RecordBadgeInfo {
+  label: string;
+  title: string;
+  kind: "WR" | "CR" | "NR" | "WB";
+  former: boolean;
+}
+
+const RECORD_META: Record<string, { label: string; title: string; kind: RecordBadgeInfo["kind"]; rank: number }> = {
+  WR: { label: "WR", title: "World Record", kind: "WR", rank: 1 },
+  ASR: { label: "AsR", title: "Asian Record", kind: "CR", rank: 2 },
+  ER: { label: "ER", title: "European Record", kind: "CR", rank: 2 },
+  NAR: { label: "NAR", title: "North American Record", kind: "CR", rank: 2 },
+  OCR: { label: "OcR", title: "Oceanian Record", kind: "CR", rank: 2 },
+  SAR: { label: "SAR", title: "South American Record", kind: "CR", rank: 2 },
+  AFR: { label: "AfR", title: "African Record", kind: "CR", rank: 2 },
+  CR: { label: "CR", title: "Continental Record", kind: "CR", rank: 3 },
+  NR: { label: "NR", title: "National Record", kind: "NR", rank: 4 },
+  WB: { label: "WB", title: "World Best", kind: "WB", rank: 5 },
+};
+
+const SPECIFIC_CR_KEYS = new Set(["ASR", "ER", "NAR", "OCR", "SAR", "AFR"]);
+
+/** Extract normalized, deduplicated record tags (WR, CR/AsR/ER/NAR/OcR/SAR/AfR, NR, WB) from solve.tags. */
+export function parseRecordTags(tags: string | string[] | null | undefined): RecordBadgeInfo[] {
+  if (!tags) return [];
+  let rawList: string[] = [];
+  if (Array.isArray(tags)) {
+    rawList = tags.map(String);
+  } else {
+    try {
+      const parsed = JSON.parse(tags);
+      if (Array.isArray(parsed)) rawList = parsed.map(String);
+    } catch {
+      rawList = tags.split(",");
+    }
+  }
+
+  let hasFormer = false;
+  const foundKeys = new Set<string>();
+  for (const item of rawList) {
+    const cleaned = item.trim();
+    if (!cleaned) continue;
+    const upper = cleaned.toUpperCase();
+    if (upper === "FORMER") {
+      hasFormer = true;
+      continue;
+    }
+    if (RECORD_META[upper]) {
+      foundKeys.add(upper);
+    }
+  }
+
+  // If a specific continental record (e.g. NAR, ER, AsR) is present, drop generic CR to avoid redundancy
+  if (foundKeys.has("CR") && Array.from(foundKeys).some((k) => SPECIFIC_CR_KEYS.has(k))) {
+    foundKeys.delete("CR");
+  }
+
+  return Array.from(foundKeys)
+    .map((key) => {
+      const meta = RECORD_META[key];
+      return {
+        label: meta.label,
+        title: hasFormer ? `Former ${meta.title}` : meta.title,
+        kind: meta.kind,
+        former: hasFormer,
+        rank: meta.rank,
+      };
+    })
+    .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label))
+    .map(({ rank: _rank, ...rest }) => rest);
+}
+
+const RECORD_BADGE_STYLES: Record<RecordBadgeInfo["kind"], string> = {
+  WR: "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40",
+  CR: "bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/40",
+  NR: "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40",
+  WB: "bg-fuchsia-500/20 text-fuchsia-300 ring-1 ring-fuchsia-400/40",
+};
+
+/** Compact color-coded record badges (WR, AsR, ER, NAR, OcR, SAR, AfR, CR, NR, WB). */
+export function RecordBadges({
+  tags,
+  size = "xs",
+  className = "",
+}: {
+  tags: string | string[] | null | undefined;
+  size?: "xs" | "sm";
+  className?: string;
+}) {
+  const badges = parseRecordTags(tags);
+  if (badges.length === 0) return null;
+
+  const sizeClass =
+    size === "sm"
+      ? "rounded-md px-2 py-0.5 text-xs font-bold leading-none tracking-wide"
+      : "rounded px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-wide";
+
+  return (
+    <span className={`inline-flex flex-wrap items-center gap-1 ${className}`}>
+      {badges.map((b) => (
+        <span
+          key={b.label}
+          title={b.title}
+          className={`inline-flex items-center font-sans ${sizeClass} ${RECORD_BADGE_STYLES[b.kind]}`}
+        >
+          {b.label}
+        </span>
+      ))}
+    </span>
+  );
+}
