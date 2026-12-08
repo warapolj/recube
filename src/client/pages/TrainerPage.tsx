@@ -33,6 +33,7 @@ import { submitCommunityAlg, useAlgSet } from "../hooks/useAlgSet";
 import { LastLayerDiagram } from "../components/LastLayerDiagram";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
+import { AlgCaseDrawer } from "../components/AlgCaseDrawer";
 import { PageHeader, PillTabs, StatCard } from "../components/ui";
 import { CubeLoader } from "../components/CubeLoader";
 import {
@@ -53,6 +54,7 @@ export function TrainerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = (searchParams.get("tab") as TrainerTab) || "drill";
   const urlSet = searchParams.get("set") || "2look-oll";
+  const urlCaseId = searchParams.get("case") || "";
   const activeSet: AlgSetId | "sheet" =
     urlSet === "sheet" || ALG_SETS.some((s) => s.id === urlSet)
       ? (urlSet as AlgSetId | "sheet")
@@ -69,6 +71,7 @@ export function TrainerPage() {
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
     next.set(key, value);
+    if (key === "set") next.delete("case");
     setSearchParams(next, { replace: true });
   };
 
@@ -103,11 +106,23 @@ export function TrainerPage() {
   const [showHint, setShowHint] = useState(true);
   const [show3D, setShow3D] = useState(true);
   const [activeAlgIdx, setActiveAlgIdx] = useState(0);
+  const [drawerCase, setDrawerCase] = useState<CuratedAlgCase | null>(null);
 
-  // Reset selected cases to all when switching set
+  // Reset selected cases to all (or the deep-linked ?case=<id>) when switching set
   useEffect(() => {
+    if (availableCases.length === 0) {
+      setSelectedIds(new Set());
+      return;
+    }
+    if (urlCaseId) {
+      const target = availableCases.find((c) => c.id === urlCaseId || c.name === urlCaseId);
+      if (target) {
+        setSelectedIds(new Set([target.id]));
+        return;
+      }
+    }
     setSelectedIds(new Set(availableCases.map((c) => c.id)));
-  }, [activeSet, availableCases.length]);
+  }, [activeSet, availableCases, urlCaseId]);
 
   const activePool = useMemo(() => {
     const filtered = availableCases.filter((c) => selectedIds.has(c.id));
@@ -137,8 +152,14 @@ export function TrainerPage() {
   );
 
   useEffect(() => {
+    if (urlCaseId && activePool.length === 1 && activePool[0].id === urlCaseId) {
+      setCurrentCase(activePool[0]);
+      setCurrentSetup(getSetupForCase(activePool[0], randomAuf));
+      setActiveAlgIdx(0);
+      return;
+    }
     pickNextCase();
-  }, [activeSet, activePool.length, randomAuf]);
+  }, [activeSet, activePool, randomAuf, urlCaseId]);
 
   // -------------------------------------------------------------------------
   // TIMER LOGIC (Spacebar + Touch Hold-to-Start)
@@ -634,14 +655,15 @@ export function TrainerPage() {
                     </button>
 
                     <div className="ml-auto flex flex-wrap items-center gap-3">
-                      {currentCase && activeSet !== "sheet" && (
-                        <Link
-                          to={`/algs?tab=standard&set=${encodeURIComponent(activeSet)}&case=${encodeURIComponent(currentCase.id)}`}
+                      {currentCase && (
+                        <button
+                          type="button"
+                          onClick={() => setDrawerCase(currentCase)}
                           className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:underline"
                         >
                           All algs for this case ({currentCase.algs.length})
                           <ExternalLink className="h-3 w-3" />
-                        </Link>
+                        </button>
                       )}
                       {currentCase?.proCategory && currentCase?.proCaseName && (
                         <Link
@@ -895,6 +917,14 @@ export function TrainerPage() {
           }}
         />
       )}
+      {/* Slide-over drawer for inspecting all algorithms of the active Trainer case without leaving Trainer */}
+      <AlgCaseDrawer
+        algCase={drawerCase}
+        setMeta={activeSetMeta}
+        showTrainButton={false}
+        onClose={() => setDrawerCase(null)}
+        onSelectAlg={(idx) => setActiveAlgIdx(idx)}
+      />
     </div>
   );
 }

@@ -32,9 +32,10 @@ export function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
 
-            {/* Recons section (Solves, Competitions, Scrambles) */}
+            {/* Recons section (Solves, Competitions, Scrambles, New Recon) */}
             <Route element={<ReconsLayout />}>
               <Route path="/recons" element={<SolvesPage />} />
+              <Route path="/new" element={<NewReconPage />} />
               <Route path="/solve/:id" element={<SolveDetailPage />} />
               <Route path="/competitions" element={<CompetitionsPage />} />
               <Route path="/competition/:key" element={<CompetitionDetailPage />} />
@@ -42,7 +43,6 @@ export function App() {
               <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
             </Route>
 
-            <Route path="/new" element={<NewReconPage />} />
             <Route path="/algs" element={<AlgsPage />} />
             <Route path="/trainer" element={<TrainerPage />} />
             <Route path="/learn" element={<LearnPage />} />

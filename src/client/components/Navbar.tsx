@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { BookOpen, Box, Dumbbell, Layers, Menu, Plus, X } from "lucide-react";
+import { BookOpen, Box, Dumbbell, Layers, Menu, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/recons", label: "Recons", icon: Box },
@@ -17,6 +17,7 @@ export function Navbar() {
     if (to === "/recons") {
       return (
         location.pathname === "/recons" ||
+        location.pathname === "/new" ||
         location.pathname.startsWith("/solve/") ||
         location.pathname.startsWith("/competitions") ||
         location.pathname.startsWith("/competition/") ||
@@ -63,21 +64,13 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <Link
-            to="/new"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Recon</span>
-          </Link>
-
+        <div className="flex items-center gap-2 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-300 hover:bg-zinc-900 md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-300 hover:bg-zinc-900"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>

@@ -18,7 +18,6 @@ import {
   type AlgPuzzleId,
   type AlgSetId,
   type CuratedAlgCase,
-  getSetupForCase,
 } from "../../shared/cubing/algSets";
 import { useAlgSet } from "../hooks/useAlgSet";
 import { useAlgSheet } from "../hooks/useAlgSheet";
@@ -28,6 +27,7 @@ import { SolverAvatar } from "../components/SolverAvatar";
 import { CubeLoader } from "../components/CubeLoader";
 import { ModernSelect } from "../components/ModernSelect";
 import { AddAlgorithmModal } from "../components/AddAlgorithmModal";
+import { AlgCaseDrawer } from "../components/AlgCaseDrawer";
 import { PageHeader, PillTabs, SearchInput } from "../components/ui";
 
 type AlgsTab = "standard" | "recon";
@@ -193,16 +193,13 @@ function StandardAlgsView({
   const puzzleInfo = ALG_PUZZLES.find((p) => p.id === activePuzzle) ?? ALG_PUZZLES[0];
 
   const { cases, loading } = useAlgSet(activeSet);
-  const { isPinned, togglePin } = useAlgSheet();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
   const [q, setQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(STANDARD_PAGE_SIZE);
   const [selectedCase, setSelectedCase] = useState<CuratedAlgCase | null>(null);
-  const [selectedAlgIdx, setSelectedAlgIdx] = useState(0);
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Auto-open case drawer when navigated with ?case=<caseId> (e.g. from Trainer)
+  // Auto-open case drawer when navigated with ?case=<caseId>
   useEffect(() => {
     if (!urlCaseId || cases.length === 0) return;
     const match = cases.find((c) => c.id === urlCaseId || c.name === urlCaseId);
@@ -213,17 +210,6 @@ function StandardAlgsView({
     setGroupFilter("ALL");
     setVisibleCount(STANDARD_PAGE_SIZE);
   }, [activeSet]);
-
-  useEffect(() => {
-    setSelectedAlgIdx(0);
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (selectedCase) {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      if (dialog.open) dialog.close();
-    }
-  }, [selectedCase]);
 
   const groups = useMemo(() => {
     const counts = new Map<string, number>();
@@ -338,171 +324,13 @@ function StandardAlgsView({
         </div>
       </div>
 
-      {/* Slide-over Detail Drawer for Standard Case */}
-      <dialog
-        ref={dialogRef}
-        onCancel={(e) => {
-          e.preventDefault();
-          setSelectedCase(null);
-        }}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) setSelectedCase(null);
-        }}
-        aria-label={selectedCase ? `${selectedCase.name} algorithm details` : "Algorithm details"}
-        className="fixed inset-0 m-0 ml-auto h-dvh max-h-dvh w-full max-w-xl border-l border-zinc-800 bg-zinc-950 p-0 text-zinc-100 shadow-2xl backdrop:bg-black/65 backdrop:backdrop-blur-xs open:flex open:flex-col"
-      >
-        {selectedCase && (
-          <>
-            <div className="flex items-start justify-between gap-4 border-b border-zinc-800/90 bg-zinc-900/80 p-5">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 p-1">
-                  {selectedCase.diagramMode !== "NONE" ? (
-                    <LastLayerDiagram
-                      alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
-                      mode={selectedCase.diagramMode}
-                      className="h-full w-full"
-                    />
-                  ) : (
-                    <span className={`cubing-icon ${puzzleInfo.iconClass} text-3xl text-emerald-400`} />
-                  )}
-                </div>
-                <div>
-                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300">
-                    {setMeta.name} · {selectedCase.group}
-                  </span>
-                  <h3 className="mt-1 text-xl font-bold text-white">{selectedCase.name}</h3>
-                  {selectedCase.source && (
-                    <p className="text-[11px] text-zinc-500">Reference: {selectedCase.source}</p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedCase(null)}
-                aria-label="Close detail"
-                className="rounded-lg border border-zinc-700 p-2 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
-              {/* Interactive 3D Preview */}
-              <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-                <TwistyCube
-                  key={`${selectedCase.id}-${selectedAlgIdx}`}
-                  puzzle={setMeta.puzzle}
-                  alg={selectedCase.algs[selectedAlgIdx] ?? selectedCase.algs[0]}
-                  setupAnchor="end"
-                  tempoScale={1.3}
-                  className="h-80 w-full"
-                />
-              </div>
-
-              {/* Setup Scramble */}
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Setup Scramble
-                </div>
-                <code className="mt-1 block select-all font-mono text-xs text-zinc-200">
-                  {getSetupForCase(selectedCase, false)}
-                </code>
-              </div>
-
-              {/* Algorithm Variants */}
-              <div className="space-y-2.5">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  Algorithms ({selectedCase.algs.length})
-                </h4>
-                {selectedCase.algs.map((alg, idx) => {
-                  const pinId = `${selectedCase.id}-${idx}`;
-                  const pinned = isPinned(pinId);
-                  const isPlaying = idx === selectedAlgIdx;
-                  return (
-                    <div
-                      key={alg}
-                      onClick={() => setSelectedAlgIdx(idx)}
-                      className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                        isPlaying
-                          ? "border-emerald-500/60 bg-emerald-500/10"
-                          : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                          <span>{idx === 0 ? "Primary" : `Alternative ${idx}`}</span>
-                          {isPlaying && (
-                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] text-emerald-300">
-                              3D Active
-                            </span>
-                          )}
-                        </div>
-                        <code className="mt-0.5 block break-words font-mono text-sm font-semibold text-emerald-400">
-                          {alg}
-                        </code>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          togglePin({
-                            id: pinId,
-                            name: selectedCase.name,
-                            category: setMeta.shortName,
-                            alg,
-                            diagramMode: selectedCase.diagramMode,
-                            proCategory: selectedCase.proCategory,
-                            proCaseName: selectedCase.proCaseName,
-                          });
-                        }}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                          pinned
-                            ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                            : "border-zinc-700 bg-zinc-950 text-zinc-300 hover:bg-zinc-800"
-                        }`}
-                      >
-                        {pinned ? (
-                          <BookmarkCheck className="h-3.5 w-3.5" />
-                        ) : (
-                          <Bookmark className="h-3.5 w-3.5" />
-                        )}
-                        {pinned ? "Pinned" : "Pin"}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Actions: Link to Pro Recons or Trainer */}
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Link
-                  to={`/trainer?set=${activeSet}`}
-                  onClick={() => setSelectedCase(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
-                >
-                  <Dumbbell className="h-3.5 w-3.5" />
-                  Train in Trainer
-                </Link>
-                {selectedCase.proCategory && selectedCase.proCaseName && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const cat = selectedCase.proCategory!;
-                      const name = selectedCase.proCaseName!;
-                      setSelectedCase(null);
-                      onOpenReconCase(cat, name);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
-                  >
-                    View Pro Usage in Recons
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-      </dialog>
+      {/* Reusable Slide-over Detail Drawer for Standard Case */}
+      <AlgCaseDrawer
+        algCase={selectedCase}
+        setMeta={setMeta}
+        onClose={() => setSelectedCase(null)}
+        onOpenReconCase={onOpenReconCase}
+      />
 
       {/* Cards Grid */}
       {loading ? (

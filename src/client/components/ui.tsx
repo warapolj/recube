@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { Box, GitCompareArrows, Search, Trophy } from "lucide-react";
+import { Box, GitCompareArrows, Plus, Search, Trophy } from "lucide-react";
 
 /** Consistent page header with optional eyebrow badge, title, subtitle, and right action slot. */
 export function PageHeader({
@@ -137,7 +137,7 @@ export function StatCard({
   );
 }
 
-/** Sub-navigation bar shared across all Recons pages (Solves, Competitions, Scrambles). */
+/** Sub-navigation bar shared across all Recons pages (Solves, Competitions, Scrambles, New Recon). */
 export function ReconsSubNav() {
   const location = useLocation();
   const activeId =
@@ -145,7 +145,9 @@ export function ReconsSubNav() {
       ? "competitions"
       : location.pathname.startsWith("/scrambles") || location.pathname.startsWith("/scramble/")
         ? "scrambles"
-        : "solves";
+        : location.pathname === "/new"
+          ? "new"
+          : "solves";
 
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
@@ -168,6 +170,14 @@ export function ReconsSubNav() {
           },
         ]}
       />
+      <Link
+        to="/new"
+        aria-current={activeId === "new" ? "page" : undefined}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-400"
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>New Recon</span>
+      </Link>
     </div>
   );
 }
