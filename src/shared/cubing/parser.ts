@@ -11,6 +11,7 @@ const AUF_REGEX = /^U(2'?|'|2)?$/;
  */
 export function normalizeScrambleText(scramble: string): string {
   return scramble
+    .replace(/&[a-zA-Z0-9_]+=[a-zA-Z0-9_.%-]*/g, "")
     .replace(/[’`]/g, "'")
     .replace(/\s+/g, " ")
     .trim();

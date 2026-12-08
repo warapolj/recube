@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Box, GitCompareArrows, Layers, Menu, Plus, Sparkles, X } from "lucide-react";
+import { Box, GitCompareArrows, Layers, Menu, Plus, X } from "lucide-react";
 
 const NAV_ITEMS = [
   { to: "/", label: "Solves", icon: Box },
@@ -21,9 +21,12 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-zinc-100">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 text-zinc-950 shadow-lg shadow-emerald-500/20">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-8 w-8 rounded-lg shadow-lg shadow-emerald-500/15 ring-1 ring-zinc-800"
+          />
           <span className="text-lg">
             re<span className="text-emerald-400">cube</span>
           </span>
