@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Copy, ExternalLink, GitCompareArrows, Layers, Plus } from "lucide-react";
+import { BarChart3, Copy, ExternalLink, GitCompareArrows, Layers, Plus, Video } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { BackButton } from "../components/BackButton";
 import { ModernSelect } from "../components/ModernSelect";
@@ -148,14 +148,36 @@ export function SolveDetailPage() {
               )}
               {solve.solve_date && <span className="text-xs text-zinc-500">{solve.solve_date}</span>}
             </div>
-            <h1 className="text-2xl font-bold text-white sm:text-3xl">
+            <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-bold text-white sm:text-3xl">
               <Link to={`/?solver=${encodeURIComponent(solve.solver_name)}`} className="hover:text-emerald-300">
                 {solve.solver_name}
-              </Link>{" "}
+              </Link>
+              {solve.solver_wca_id && (
+                <a
+                  href={`https://www.worldcubeassociation.org/persons/${solve.solver_wca_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-xs font-medium text-sky-300 hover:bg-sky-500/20"
+                >
+                  WCA {solve.solver_wca_id}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
               <span className="font-mono text-emerald-400">{solve.time_display}</span>
             </h1>
             <p className="text-sm text-zinc-400">
-              {solve.competition_name || "Unofficial / Practice"}
+              {solve.competition_id ? (
+                <a
+                  href={`https://www.worldcubeassociation.org/competitions/${solve.competition_id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-zinc-300 underline decoration-zinc-700 hover:text-emerald-300"
+                >
+                  {solve.competition_name || solve.competition_id}
+                </a>
+              ) : (
+                solve.competition_name || "Unofficial / Practice"
+              )}
               {solve.reconstructor && (
                 <span className="text-zinc-500"> · Reconstructed by {solve.reconstructor}</span>
               )}
@@ -331,6 +353,80 @@ export function SolveDetailPage() {
           )}
         </section>
       </div>
+
+      {/* Optional Video & Split Stats Row */}
+      {(solve.video_url || solve.stats_json) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {solve.video_url && (
+            <section className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 lg:col-span-5">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
+                <Video className="h-4 w-4 text-emerald-400" /> Solve Video
+              </h2>
+              <div className="aspect-video w-full overflow-hidden rounded-xl border border-zinc-800 bg-black">
+                <iframe
+                  src={solve.video_url}
+                  title={`${solve.solver_name} ${solve.time_display} solve video`}
+                  className="h-full w-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </section>
+          )}
+
+          {solve.stats_json && (() => {
+            try {
+              const stats = JSON.parse(solve.stats_json) as Record<string, Record<string, string>>;
+              const cols = Object.keys(stats);
+              const metrics = Array.from(
+                new Set(cols.flatMap((c) => Object.keys(stats[c] || {})))
+              );
+              if (cols.length === 0 || metrics.length === 0) return null;
+              return (
+                <section
+                  className={`rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 ${
+                    solve.video_url ? "lg:col-span-7" : "lg:col-span-12"
+                  }`}
+                >
+                  <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
+                    <BarChart3 className="h-4 w-4 text-emerald-400" /> Split Statistics
+                  </h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-zinc-800 text-zinc-400">
+                          <th className="px-3 py-2 font-medium">Metric</th>
+                          {cols.map((col) => (
+                            <th key={col} className="px-3 py-2 font-medium uppercase">
+                              {col}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-800/60 font-mono">
+                        {metrics.map((m) => (
+                          <tr key={m} className="hover:bg-zinc-800/30">
+                            <td className="px-3 py-2 font-sans font-medium uppercase text-zinc-400">
+                              {m}
+                            </td>
+                            {cols.map((col) => (
+                              <td key={col} className="px-3 py-2 text-zinc-200">
+                                {stats[col]?.[m] ?? "—"}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            } catch {
+              return null;
+            }
+          })()}
+        </div>
+      )}
 
       {/* Sibling Reconstructions on the SAME Scramble */}
       <section className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5">

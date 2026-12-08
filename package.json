@@ -13,6 +13,9 @@
     "db:migrate:local": "wrangler d1 migrations apply recube-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply recube-db --remote",
     "import:reconz": "tsx scripts/import-reconz.ts",
+    "import:reconz:full": "tsx scripts/import-reconz-full.ts",
+    "map:wca": "tsx scripts/map-wca.ts",
+    "build:d1": "tsx scripts/build-d1-sql.ts",
     "import:wca": "tsx scripts/import-wca-scrambles.ts"
   },
   "dependencies": {
