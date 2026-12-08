@@ -43,7 +43,6 @@ export function SolvesPage() {
 
   const event = searchParams.get("event") ?? "";
   const solverParam = searchParams.get("solver") ?? "";
-  const solverMode = searchParams.get("solver_mode") ?? "and";
   const method = searchParams.get("method") ?? "";
   const q = searchParams.get("q") ?? "";
   const sort = searchParams.get("sort") ?? "date_desc";
@@ -97,10 +96,7 @@ export function SolvesPage() {
     setLoading(true);
     const params = new URLSearchParams();
     if (event) params.set("event", event);
-    if (solverParam) {
-      params.set("solver", solverParam);
-      params.set("solver_mode", solverMode);
-    }
+    if (solverParam) params.set("solver", solverParam);
     if (method) params.set("method", method);
     if (q) params.set("q", q);
     if (sort) params.set("sort", sort);
@@ -117,7 +113,7 @@ export function SolvesPage() {
       });
 
     return () => controller.abort();
-  }, [event, solverParam, solverMode, method, q, sort, page]);
+  }, [event, solverParam, method, q, sort, page]);
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -326,36 +322,6 @@ export function SolvesPage() {
               </button>
             ))}
 
-            {/* AND / OR mode switcher when 2+ solvers selected */}
-            {selectedSolvers.length >= 2 && (
-              <div className="inline-flex items-center rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => updateParam("solver_mode", "and")}
-                  title="Show scrambles where ALL selected solvers have reconstructions"
-                  className={`rounded-md px-2 py-0.5 font-semibold transition ${
-                    solverMode === "and"
-                      ? "bg-emerald-500 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  AND (Same Scramble)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateParam("solver_mode", "or")}
-                  title="Show solves by ANY of the selected solvers"
-                  className={`rounded-md px-2 py-0.5 font-semibold transition ${
-                    solverMode === "or"
-                      ? "bg-emerald-500 text-zinc-950"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  OR
-                </button>
-              </div>
-            )}
-
             {selectedSolvers.length > 0 && (
               <button
                 type="button"
@@ -402,19 +368,6 @@ export function SolvesPage() {
         ) : !data || data.items.length === 0 ? (
           <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/30 px-4 py-14 text-center text-sm text-zinc-400">
             No solves matched your filters.
-            {selectedSolvers.length >= 2 && solverMode === "and" && (
-              <span className="mt-2 block text-xs text-zinc-500">
-                No shared scramble found for all selected solvers.{" "}
-                <button
-                  type="button"
-                  onClick={() => updateParam("solver_mode", "or")}
-                  className="text-emerald-400 underline"
-                >
-                  Switch to OR mode
-                </button>{" "}
-                to see solves by any of them.
-              </span>
-            )}
           </div>
         ) : (
           <>

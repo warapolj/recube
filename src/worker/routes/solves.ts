@@ -33,7 +33,6 @@ solvesRoutes.get("/solvers", async (c) => {
 solvesRoutes.get("/", async (c) => {
   const event = c.req.query("event")?.trim() || "";
   const solverParam = c.req.query("solver")?.trim() || "";
-  const solverMode = (c.req.query("solver_mode") || "and").toLowerCase();
   const method = c.req.query("method")?.trim() || "";
   const competition = c.req.query("competition")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
@@ -61,16 +60,8 @@ solvesRoutes.get("/", async (c) => {
     params.push(`%${solversList[0]}%`, solversList[0]);
   } else if (solversList.length > 1) {
     const placeholders = solversList.map(() => "?").join(", ");
-    if (solverMode === "or") {
-      where.push(`s.solver_name IN (${placeholders})`);
-      params.push(...solversList);
-    } else {
-      // AND mode: solves by these solvers on scrambles solved by ALL selected solvers
-      where.push(
-        `s.solver_name IN (${placeholders}) AND s.scramble_id IN (SELECT scramble_id FROM solves WHERE solver_name IN (${placeholders}) GROUP BY scramble_id HAVING COUNT(DISTINCT solver_name) >= ?)`
-      );
-      params.push(...solversList, ...solversList, solversList.length);
-    }
+    where.push(`s.solver_name IN (${placeholders})`);
+    params.push(...solversList);
   }
   if (method) {
     where.push("LOWER(s.method) = LOWER(?)");
