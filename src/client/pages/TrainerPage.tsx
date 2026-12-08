@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import {
   Bookmark,
   BookmarkCheck,
+  BookOpen,
   Brain,
   Check,
   ChevronDown,
@@ -16,7 +17,6 @@ import {
   Plus,
   RefreshCw,
   Shuffle,
-  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -348,7 +348,7 @@ export function TrainerPage() {
             to="/learn"
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
           >
-            <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+            <BookOpen className="h-3.5 w-3.5 text-emerald-400" />
             Cube Notation Guide →
           </Link>
         }

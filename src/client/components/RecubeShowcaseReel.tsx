@@ -8,7 +8,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
   Timer,
   Trophy,
 } from "lucide-react";
@@ -106,7 +105,7 @@ export function RecubeShowcaseReel() {
     <section aria-label="Recube product showcase reel" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-          <Sparkles className="h-3.5 w-3.5" />
+          <Play className="h-3.5 w-3.5" />
           Recube 20s Product Reel
         </div>
         <div className="flex items-center gap-1.5">
@@ -288,7 +287,7 @@ export function RecubeShowcaseReel() {
                 <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
                   <div className="rounded-lg bg-zinc-900 px-2 py-1.5 text-zinc-300">Best 0.72</div>
                   <div className="rounded-lg bg-zinc-900 px-2 py-1.5 text-zinc-300">Mean 0.83</div>
-                  <div className="rounded-lg bg-zinc-900 px-2 py-1.5 text-amber-300">Streak 14🔥</div>
+                  <div className="rounded-lg bg-zinc-900 px-2 py-1.5 text-amber-300">Streak 14</div>
                 </div>
               </div>
             )}

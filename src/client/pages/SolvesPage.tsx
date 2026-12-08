@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import {
   ArrowUpDown,
   Award,
+  Box,
   Calendar,
   GitCompareArrows,
   Globe,
@@ -11,7 +12,6 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trophy,
   User,
   X,
@@ -239,7 +239,7 @@ export function SolvesPage() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <Box className="h-3.5 w-3.5" aria-hidden="true" />
               Interactive 3D Reconstructions &amp; Alg Analytics
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">

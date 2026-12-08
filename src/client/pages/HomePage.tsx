@@ -9,7 +9,6 @@ import {
   Globe,
   Layers,
   ShieldCheck,
-  Sparkles,
   Trophy,
   Zap,
 } from "lucide-react";
@@ -85,7 +84,7 @@ export function HomePage() {
       <section className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-zinc-800/80 bg-gradient-to-br from-zinc-900/90 via-zinc-950 to-emerald-950/30 p-6 sm:p-10 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-            <Sparkles className="h-3.5 w-3.5" />
+            <span className="cubing-icon event-333 text-sm" aria-hidden="true" />
             Open-Source Speedcubing Study &amp; Training Platform
           </div>
 

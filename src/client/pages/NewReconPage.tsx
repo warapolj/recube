@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { CheckCircle2, Info, Sparkles, Trophy, User, Video, Wand2, X } from "lucide-react";
+import { CheckCircle2, FileText, Info, Trophy, User, Video, X } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge, EventIcon } from "../components/EventBadge";
@@ -547,7 +547,7 @@ export function NewReconPage() {
                   onClick={handleLoadExample}
                   className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-emerald-300 transition hover:border-emerald-500/40 hover:bg-zinc-800"
                 >
-                  <Wand2 className="h-3 w-3" /> Load Example
+                  <FileText className="h-3 w-3" /> Load Example
                 </button>
                 <span className="font-mono text-xs text-zinc-400">
                   {liveParsed.totalStm} STM · {liveParsed.totalEtm} ETM
@@ -567,7 +567,7 @@ export function NewReconPage() {
             {liveParsed.detectedAlgs.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
-                  <Sparkles className="h-3.5 w-3.5" /> Auto-detected:
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Auto-detected:
                 </span>
                 {liveParsed.detectedAlgs.map((a, i) => (
                   <span
