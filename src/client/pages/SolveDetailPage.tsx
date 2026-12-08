@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Copy, ExternalLink, GitCompareArrows, Layers, Plus } from "lucide-react";
+import { Copy, ExternalLink, GitCompareArrows, Layers, Plus } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
+import { BackButton } from "../components/BackButton";
+import { ModernSelect } from "../components/ModernSelect";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import {
   eventToTwistyPuzzle,
@@ -102,9 +104,7 @@ export function SolveDetailPage() {
     <div className="space-y-6">
       {/* Top breadcrumb & header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100">
-          <ArrowLeft className="h-4 w-4" /> All Solves
-        </Link>
+        <BackButton fallbackTo="/" fallbackLabel="All Solves" />
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={`/new?scramble_id=${solve.scramble_id}`}
@@ -208,17 +208,19 @@ export function SolveDetailPage() {
               >
                 {vizMode}
               </button>
-              <select
-                aria-label="Playback speed"
-                value={tempo}
-                onChange={(e) => setTempo(parseFloat(e.target.value))}
-                className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300"
-              >
-                <option value={0.8}>0.8x</option>
-                <option value={1.2}>1.2x</option>
-                <option value={1.8}>1.8x</option>
-                <option value={3}>3.0x</option>
-              </select>
+              <ModernSelect
+                ariaLabel="Playback speed"
+                size="sm"
+                className="w-24"
+                value={String(tempo)}
+                onChange={(val) => setTempo(parseFloat(val))}
+                options={[
+                  { value: "0.8", label: "0.8x" },
+                  { value: "1.2", label: "1.2x" },
+                  { value: "1.8", label: "1.8x" },
+                  { value: "3", label: "3.0x" },
+                ]}
+              />
             </div>
           </div>
 

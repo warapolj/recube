@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
+import { BackButton } from "../components/BackButton";
 import { parseReconstruction } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, type ScrambleRecord, type SolveRecord } from "../../shared/types";
 
@@ -34,9 +35,7 @@ export function ScrambleDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/scrambles" className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100">
-          <ArrowLeft className="h-4 w-4" /> All Scrambles
-        </Link>
+        <BackButton fallbackTo="/scrambles" fallbackLabel="All Scrambles" />
         <Link
           to={`/new?scramble_id=${scramble.id}`}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"

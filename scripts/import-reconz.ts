@@ -92,24 +92,45 @@ async function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+function normalizeEventName(ev: string): string {
+  const lower = ev.toLowerCase().trim();
+  if (lower === "oh") return "3x3oh";
+  if (lower === "bld" || lower === "3bld") return "3x3bld";
+  return lower || "3x3";
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const limitArg = args.find((a) => a.startsWith("--limit="));
   const outArg = args.find((a) => a.startsWith("--out="));
-  const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 25;
+  const pagesArg = args.find((a) => a.startsWith("--pages="));
+  const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : 80;
+  const pages = pagesArg ? parseInt(pagesArg.split("=")[1], 10) : Math.max(1, Math.ceil(limit / 50));
   const outPath = outArg ? outArg.split("=")[1] : "data/reconz-seed.sql";
 
-  console.log(`Fetching reco.nz solve index (limit=${limit})...`);
-  const indexRes = await fetch("https://reco.nz/solve/index", {
-    headers: { "User-Agent": "recube-importer/0.1 (community open-source archive)" },
-  });
-  if (!indexRes.ok) {
-    throw new Error(`Failed to fetch reco.nz index: ${indexRes.status}`);
+  console.log(`Fetching reco.nz solve index (pages=${pages}, limit=${limit})...`);
+  const allRows: IndexRow[] = [];
+  const seenIds = new Set<string>();
+  for (let p = 1; p <= pages; p++) {
+    const pageUrl = p === 1 ? "https://reco.nz/solve/index" : `https://reco.nz/solve/index?page=${p}`;
+    const indexRes = await fetch(pageUrl, {
+      headers: { "User-Agent": "recube-importer/0.1 (community open-source archive)" },
+    });
+    if (!indexRes.ok) break;
+    const indexHtml = await indexRes.text();
+    const pageRows = parseIndexRows(indexHtml);
+    if (pageRows.length === 0) break;
+    for (const r of pageRows) {
+      if (!seenIds.has(r.id)) {
+        seenIds.add(r.id);
+        allRows.push(r);
+      }
+    }
+    if (allRows.length >= limit) break;
+    await sleep(250);
   }
-  const indexHtml = await indexRes.text();
-  const allRows = parseIndexRows(indexHtml);
   const targetRows = allRows.slice(0, limit);
-  console.log(`Found ${allRows.length} rows on index page; fetching ${targetRows.length} solve pages...`);
+  console.log(`Collected ${allRows.length} rows; fetching ${targetRows.length} solve pages...`);
 
   const sqlLines: string[] = [
     "-- Auto-generated from reco.nz by scripts/import-reconz.ts",
@@ -136,7 +157,7 @@ async function main() {
         continue;
       }
 
-      const event = row.event.toLowerCase().trim() || "3x3";
+      const event = normalizeEventName(row.event);
       const hash = computeScrambleHash(event, parsedPage.scramble);
       const parsedRecon = parseReconstruction(parsedPage.reconstruction, event);
       const timeInfo = parseTimeToCentis(row.time);

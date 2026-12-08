@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "recube",
+  "account_id": "37dc1bedb091f1708f9c69a67202debb",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2026-04-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -19,14 +20,14 @@
     {
       "binding": "DB",
       "database_name": "recube-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "a414cad7-b9bf-4e63-bf66-94d2cb259fae",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "00000000000000000000000000000000"
+      "id": "e253005af1834657949db866381428c6"
     }
   ]
 }

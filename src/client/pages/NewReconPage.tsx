@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { CheckCircle2, Search, Sparkles, Trophy, User } from "lucide-react";
 import { TwistyCube } from "../components/TwistyCube";
+import { ModernSelect } from "../components/ModernSelect";
 import { parseReconstruction, parseTimeToCentis } from "../../shared/cubing/parser";
 import { eventToTwistyPuzzle, SUPPORTED_EVENTS, type ScrambleRecord } from "../../shared/types";
 
@@ -271,17 +272,12 @@ export function NewReconPage() {
           <section className="grid grid-cols-1 gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs text-zinc-400">Event</label>
-              <select
+              <ModernSelect
+                ariaLabel="Event"
                 value={event}
-                onChange={(e) => setEvent(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-              >
-                {SUPPORTED_EVENTS.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setEvent}
+                options={SUPPORTED_EVENTS.map((ev) => ({ value: ev.id, label: ev.label }))}
+              />
             </div>
 
             <div>
@@ -390,19 +386,20 @@ export function NewReconPage() {
 
             <div>
               <label className="mb-1 block text-xs text-zinc-400">Method</label>
-              <select
+              <ModernSelect
+                ariaLabel="Method"
                 value={method}
-                onChange={(e) => setMethod(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-              >
-                <option value="CFOP">CFOP</option>
-                <option value="ZB">ZB</option>
-                <option value="Roux">Roux</option>
-                <option value="ZZ">ZZ</option>
-                <option value="CLL">CLL</option>
-                <option value="EG">EG</option>
-                <option value="Other">Other</option>
-              </select>
+                onChange={setMethod}
+                options={[
+                  { value: "CFOP", label: "CFOP" },
+                  { value: "ZB", label: "ZB" },
+                  { value: "Roux", label: "Roux" },
+                  { value: "ZZ", label: "ZZ" },
+                  { value: "CLL", label: "CLL" },
+                  { value: "EG", label: "EG" },
+                  { value: "Other", label: "Other" },
+                ]}
+              />
             </div>
 
             <div>

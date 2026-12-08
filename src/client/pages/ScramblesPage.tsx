@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { GitCompareArrows, Plus, Search } from "lucide-react";
+import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { ModernSelect } from "../components/ModernSelect";
 import type { ScrambleRecord } from "../../shared/types";
 
 type ScrambleListItem = ScrambleRecord & { solver_names?: string | null };
@@ -64,19 +65,21 @@ export function ScramblesPage() {
             className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-9 pr-3 text-sm text-zinc-100"
           />
         </div>
-        <select
-          aria-label="Filter scrambles by event"
+        <ModernSelect
+          ariaLabel="Filter scrambles by event"
+          className="sm:w-48"
+          icon={<SlidersHorizontal className="h-4 w-4" />}
           value={event}
-          onChange={(e) => setEvent(e.target.value)}
-          className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200"
-        >
-          <option value="">All Events</option>
-          <option value="3x3">3x3x3</option>
-          <option value="2x2">2x2x2</option>
-          <option value="4x4">4x4x4</option>
-          <option value="3x3oh">3x3 OH</option>
-          <option value="pyram">Pyraminx</option>
-        </select>
+          onChange={setEvent}
+          options={[
+            { value: "", label: "All Events" },
+            { value: "3x3", label: "3x3x3" },
+            { value: "2x2", label: "2x2x2" },
+            { value: "4x4", label: "4x4x4" },
+            { value: "3x3oh", label: "3x3 OH" },
+            { value: "pyram", label: "Pyraminx" },
+          ]}
+        />
       </div>
 
       {loading ? (
