@@ -138,7 +138,10 @@ export function RecubeShowcaseReel() {
       </div>
 
       {/* 16:9 Promo Video Stage — GPU-only animations, 0 React re-renders per frame */}
-      <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/60 sm:p-10">
+      <div
+        data-keep-dark="true"
+        className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl shadow-black/40 sm:p-10"
+      >
         {/* Ambient drifting glow orbs */}
         <div
           aria-hidden="true"

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { BookOpen, Box, Dumbbell, Layers, Menu, X } from "lucide-react";
+import { BookOpen, Box, Dumbbell, Layers, Menu, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "../hooks/useTheme";
 
 const NAV_ITEMS = [
   { to: "/algs", label: "Algorithms", icon: Layers },
@@ -12,6 +13,7 @@ const NAV_ITEMS = [
 export function Navbar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
 
   const isActive = (to: string) => location.pathname.startsWith(to);
 
@@ -49,9 +51,27 @@ export function Navbar() {
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/70 text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+          >
+            {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+          </button>
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-900"
+          >
+            {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+          </button>
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}

@@ -2,7 +2,44 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light dark;
+
+    /* Reflect explicit <meta name="color-scheme"> override into CSS color-scheme */
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    /* Adaptive Light / Dark surface & ink tokens (Baseline Widely Available light-dark()) */
+    --color-zinc-950: light-dark(#f8fafc, #09090b);
+    --color-zinc-900: light-dark(#ffffff, #18181b);
+    --color-zinc-800: light-dark(#e2e8f0, #27272a);
+    --color-zinc-700: light-dark(#cbd5e1, #3f3f46);
+    --color-zinc-600: light-dark(#94a3b8, #52525b);
+    --color-zinc-500: light-dark(#64748b, #71717a);
+    --color-zinc-400: light-dark(#475569, #a1a1aa);
+    --color-zinc-300: light-dark(#334155, #d4d4d8);
+    --color-zinc-200: light-dark(#1e293b, #e4e4e7);
+    --color-zinc-100: light-dark(#0f172a, #f4f4f5);
+    --color-zinc-50: light-dark(#020617, #fafafa);
+
+    /* High-contrast adaptive accents for Light & Dark modes */
+    --color-emerald-500: light-dark(#059669, #10b981);
+    --color-emerald-400: light-dark(#047857, #34d399);
+    --color-emerald-300: light-dark(#065f46, #6ee7b7);
+    --color-emerald-200: light-dark(#064e3b, #a7f3d0);
+
+    --color-amber-400: light-dark(#b45309, #fbbf24);
+    --color-amber-300: light-dark(#92400e, #fcd34d);
+    --color-sky-400: light-dark(#0284c7, #38bdf8);
+    --color-sky-300: light-dark(#0369a1, #7dd3fc);
+    --color-fuchsia-300: light-dark(#a21caf, #f0abfc);
+    --color-purple-300: light-dark(#7e22ce, #d8b4fe);
+    --color-rose-300: light-dark(#be123c, #fda4af);
+
+    accent-color: light-dark(#059669, #10b981);
   }
 
   body {
@@ -20,6 +57,30 @@
   code, pre, .font-mono {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
+}
+
+/* Unlayered theme overrides so they properly outrank @layer utilities (.text-white) */
+.text-white {
+  color: light-dark(#0f172a, #ffffff);
+}
+
+[data-keep-dark="true"] {
+  color-scheme: dark;
+  --color-zinc-950: #09090b;
+  --color-zinc-900: #18181b;
+  --color-zinc-800: #27272a;
+  --color-zinc-700: #3f3f46;
+  --color-zinc-500: #71717a;
+  --color-zinc-400: #a1a1aa;
+  --color-zinc-300: #d4d4d8;
+  --color-zinc-200: #e4e4e7;
+  --color-zinc-100: #f4f4f5;
+  --color-emerald-500: #10b981;
+  --color-emerald-400: #34d399;
+  --color-emerald-300: #6ee7b7;
+}
+[data-keep-dark="true"] .text-white {
+  color: #ffffff;
 }
 
 /* Modern Web Guidance: Responsive semantic table with container queries */
