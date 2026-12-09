@@ -93,8 +93,12 @@ describe("TwistyCube custom Recube 3D player", () => {
       expect(document.querySelector('[data-modern-cube-2d="3x3x3"]')).not.toBeNull();
     });
 
-    // Step forward works on ModernCube2D
+    // Step forward works on ModernCube2D and enables the Reset cube button
     fireEvent.click(screen.getByRole("button", { name: /^Step forward$/i }));
+    const resetBtn = screen.getByRole("button", { name: /^Reset cube$/i }) as HTMLButtonElement;
+    expect(resetBtn.disabled).toBe(false);
+    fireEvent.click(resetBtn);
+    expect(resetBtn.disabled).toBe(true);
 
     // Toggle back 2D -> 3D (in jsdom without WebGL, falls back to TwistyPlayer)
     fireEvent.click(screen.getByRole("button", { name: /^3D view$/i }));

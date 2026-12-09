@@ -374,6 +374,13 @@ export function TwistyCube({
     else el.jumpToStart?.();
   };
 
+  const handleResetCube = () => {
+    handleJumpStart();
+    if (useModernPlayer) {
+      modernRef.current?.resetCamera();
+    }
+  };
+
   const handleJumpEnd = () => {
     if (useModernPlayer) {
       modernRef.current?.jumpToEnd();
@@ -565,14 +572,29 @@ export function TwistyCube({
             className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-zinc-800 accent-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
           />
 
-          <div className="flex items-center justify-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <button
+              type="button"
+              disabled={!hasAlg || atStart}
+              onClick={handleResetCube}
+              title="Reset cube to initial state"
+              aria-label="Reset cube"
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-35 ${
+                !atStart
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                  : "border-zinc-800 bg-zinc-950 text-zinc-400"
+              }`}
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset</span>
+            </button>
             <button
               type="button"
               disabled={!hasAlg || atStart}
               onClick={handleJumpStart}
-              title="Reset to start"
+              title="Jump to start"
               aria-label="Reset to start"
-              className="inline-flex h-7 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <SkipBack className="h-3.5 w-3.5" />
             </button>
@@ -582,7 +604,7 @@ export function TwistyCube({
               onClick={() => handleStep(-1)}
               title="Step backward"
               aria-label="Step backward"
-              className="inline-flex h-7 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -590,12 +612,12 @@ export function TwistyCube({
               type="button"
               disabled={!hasAlg}
               onClick={handleTogglePlay}
-              title={playing ? "Pause" : "Play"}
+              title={playing ? "Pause" : atEnd ? "Replay" : "Play"}
               aria-label={playing ? "Pause" : "Play"}
               className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 text-xs font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              <span>{playing ? "Pause" : "Play"}</span>
+              <span>{playing ? "Pause" : atEnd ? "Replay" : "Play"}</span>
             </button>
             <button
               type="button"
@@ -603,7 +625,7 @@ export function TwistyCube({
               onClick={() => handleStep(1)}
               title="Step forward"
               aria-label="Step forward"
-              className="inline-flex h-7 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -613,7 +635,7 @@ export function TwistyCube({
               onClick={handleJumpEnd}
               title="Jump to end"
               aria-label="Jump to end"
-              className="inline-flex h-7 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-35"
             >
               <SkipForward className="h-3.5 w-3.5" />
             </button>
