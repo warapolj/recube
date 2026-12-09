@@ -1,28 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type ResolvedTheme = "light" | "dark";
-export type StoredTheme = ResolvedTheme | null;
+export type ThemeMode = "light" | "dark";
 
 const STORAGE_KEY = "color-scheme";
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return "dark";
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function readStoredTheme(): StoredTheme {
+function readInitialTheme(): ThemeMode {
   try {
     const val = localStorage.getItem(STORAGE_KEY);
     if (val === "light" || val === "dark") return val;
   } catch {
     // ignore storage errors
   }
-  return null;
+  return "dark";
 }
 
-function syncMetaColorScheme(stored: StoredTheme) {
+function syncMetaColorScheme(mode: ThemeMode) {
   if (typeof document === "undefined") return;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (!meta) {
@@ -30,41 +22,25 @@ function syncMetaColorScheme(stored: StoredTheme) {
     meta.name = "color-scheme";
     document.head.appendChild(meta);
   }
-  meta.content = stored ?? "light dark";
+  meta.content = mode;
 }
 
 /**
- * Modern two-state Dark / Light theme hook synced with `<meta name="color-scheme">`
- * and `localStorage`, supporting automatic system preference reversion and cross-tab sync.
+ * Dark / Light theme hook defaulting to Dark mode, synced with `<meta name="color-scheme">`,
+ * persisted in `localStorage`, and synchronized across browser tabs.
  */
 export function useTheme() {
-  const [stored, setStored] = useState<StoredTheme>(() => readStoredTheme());
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
+  const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
 
-  const resolvedTheme: ResolvedTheme = stored ?? systemTheme;
-
-  // Keep <meta name="color-scheme"> synchronized
   useEffect(() => {
-    syncMetaColorScheme(stored);
-  }, [stored]);
+    syncMetaColorScheme(theme);
+  }, [theme]);
 
-  // Listen to OS prefers-color-scheme changes
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? "dark" : "light");
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-
-  // Stay in sync across browser tabs
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
-        setStored(readStoredTheme());
+        setTheme(readInitialTheme());
       }
     };
     window.addEventListener("storage", onStorage);
@@ -72,29 +48,21 @@ export function useTheme() {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    const currentSystem = getSystemTheme();
-    const currentResolved = readStoredTheme() ?? currentSystem;
-    const target: ResolvedTheme = currentResolved === "dark" ? "light" : "dark";
-
-    // If target matches system preference, remove stored override so site follows OS again
-    const nextStored: StoredTheme = target === currentSystem ? null : target;
-    try {
-      if (nextStored === null) {
-        localStorage.removeItem(STORAGE_KEY);
-      } else {
-        localStorage.setItem(STORAGE_KEY, nextStored);
+    setTheme((prev) => {
+      const next: ThemeMode = prev === "dark" ? "light" : "dark";
+      try {
+        localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        // still apply to page even if storage is blocked
       }
-    } catch {
-      // still apply to page even if storage is blocked
-    }
-    syncMetaColorScheme(nextStored);
-    setStored(nextStored);
+      syncMetaColorScheme(next);
+      return next;
+    });
   }, []);
 
   return {
-    theme: resolvedTheme,
-    storedTheme: stored,
-    isDark: resolvedTheme === "dark",
+    theme,
+    isDark: theme === "dark",
     toggleTheme,
   };
 }
