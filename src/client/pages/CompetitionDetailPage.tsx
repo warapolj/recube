@@ -226,7 +226,7 @@ export function CompetitionDetailPage() {
         }
         return (a.solves[0]?.time_centis ?? 999999) - (b.solves[0]?.time_centis ?? 999999);
       });
-  }, [data?.solves]);
+  }, [filteredSolves]);
 
   // Group solves by Solver (no duplicate solvers!)
   const solverGroups = useMemo(() => {
@@ -244,7 +244,7 @@ export function CompetitionDetailPage() {
       }
     >();
 
-    for (const s of data?.solves ?? []) {
+    for (const s of filteredSolves) {
       let g = map.get(s.solver_name);
       if (!g) {
         g = {
@@ -275,12 +275,13 @@ export function CompetitionDetailPage() {
       if (aMed !== bMed) return aMed - bMed;
       return a.best_time_centis - b.best_time_centis;
     });
-  }, [data?.solves]);
+  }, [filteredSolves]);
 
-  if (loading) return <CubeLoader label="Loading competition & WCA podiums..." className="py-24" />;
+  if (loading) return <CubeLoader label="Loading competition..." className="py-24" />;
   if (!data) return <div className="py-16 text-center text-zinc-400">Competition not found.</div>;
 
-  const { competition, events, solves } = data;
+  const { competition, events } = data;
+  const solves = filteredSolves;
 
   return (
     <div className="space-y-6">
