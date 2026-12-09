@@ -157,7 +157,7 @@ export function SolveDetailPage() {
         <BackButton fallbackTo="/" fallbackLabel="All Solves" />
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to={`/new?scramble_id=${solve.scramble_id}`}
+            to={`/recons/new?scramble_id=${solve.scramble_id}`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
           >
             <Plus className="h-3.5 w-3.5" /> Add Recon on This Scramble
@@ -235,7 +235,7 @@ export function SolveDetailPage() {
             </h1>
             <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-zinc-400">
               <Link
-                to={`/competition/${encodeURIComponent(
+                to={`/recons/competitions/${encodeURIComponent(
                   solve.competition_id || solve.competition_name || "Unofficial"
                 )}`}
                 className="text-zinc-300 underline decoration-zinc-700 hover:text-emerald-300"
@@ -323,7 +323,7 @@ export function SolveDetailPage() {
               </span>
               <div className="flex items-center gap-2">
                 <Link
-                  to={`/scramble/${solve.scramble_id}`}
+                  to={`/recons/scrambles/${solve.scramble_id}`}
                   className="inline-flex items-center gap-1 text-xs text-amber-300 hover:underline"
                 >
                   <GitCompareArrows className="h-3.5 w-3.5" />
@@ -553,7 +553,7 @@ export function SolveDetailPage() {
             Other Reconstructions on This Same Scramble ({siblings.length})
           </h2>
           <Link
-            to={`/scramble/${solve.scramble_id}`}
+            to={`/recons/scrambles/${solve.scramble_id}`}
             className="text-xs font-medium text-emerald-400 hover:underline"
           >
             Open Side-by-Side Comparison →
@@ -563,7 +563,7 @@ export function SolveDetailPage() {
         {siblings.length === 0 ? (
           <p className="text-sm text-zinc-500">
             No other reconstructions on this scramble yet.{" "}
-            <Link to={`/new?scramble_id=${solve.scramble_id}`} className="text-emerald-400 underline">
+            <Link to={`/recons/new?scramble_id=${solve.scramble_id}`} className="text-emerald-400 underline">
               Be the first to add another cuber&apos;s solution!
             </Link>
           </p>
@@ -572,7 +572,7 @@ export function SolveDetailPage() {
             {siblings.map((sib) => (
               <Link
                 key={sib.id}
-                to={`/solve/${sib.id}`}
+                to={`/recons/solve/${sib.id}`}
                 className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3.5 transition hover:border-emerald-500/40"
               >
                 <div className="flex min-w-0 items-center gap-2.5">

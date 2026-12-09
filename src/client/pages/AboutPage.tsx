@@ -92,7 +92,7 @@ export function AboutPage() {
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
               New reconstructions can be submitted directly by cubers through the{" "}
-              <Link to="/new" className="text-emerald-400 underline">
+              <Link to="/recons/new" className="text-emerald-400 underline">
                 Reconstruction Studio
               </Link>
               . Powered by{" "}

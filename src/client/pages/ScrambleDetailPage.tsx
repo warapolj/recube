@@ -39,9 +39,9 @@ export function ScrambleDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackButton fallbackTo="/scrambles" fallbackLabel="All Scrambles" />
+        <BackButton fallbackTo="/recons/scrambles" fallbackLabel="All Scrambles" />
         <Link
-          to={`/new?scramble_id=${scramble.id}`}
+          to={`/recons/new?scramble_id=${scramble.id}`}
           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400"
         >
           <Plus className="h-4 w-4" /> Add Reconstruction for This Scramble
@@ -85,7 +85,7 @@ export function ScrambleDetailPage() {
         {solves.length === 0 ? (
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 text-center text-sm text-zinc-400">
             No reconstructions yet for this scramble.{" "}
-            <Link to={`/new?scramble_id=${scramble.id}`} className="text-emerald-400 underline">
+            <Link to={`/recons/new?scramble_id=${scramble.id}`} className="text-emerald-400 underline">
               Add the first one!
             </Link>
           </div>
@@ -104,7 +104,7 @@ export function ScrambleDetailPage() {
                         <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                         <div>
                           <Link
-                            to={`/solve/${solve.id}`}
+                            to={`/recons/solve/${solve.id}`}
                             className="text-base font-bold text-white hover:text-emerald-300"
                           >
                             {solve.solver_country ? `${countryToFlag(solve.solver_country)} ` : ""}
@@ -117,7 +117,7 @@ export function ScrambleDetailPage() {
                         </div>
                       </div>
                       <Link
-                        to={`/solve/${solve.id}`}
+                        to={`/recons/solve/${solve.id}`}
                         className="rounded-lg bg-emerald-500/15 px-3 py-1 font-mono text-base font-bold text-emerald-400 ring-1 ring-emerald-500/30"
                       >
                         {solve.time_display}
@@ -145,7 +145,7 @@ export function ScrambleDetailPage() {
                         </span>
                       ))}
                     </div>
-                    <Link to={`/solve/${solve.id}`} className="font-medium text-emerald-400 hover:underline">
+                    <Link to={`/recons/solve/${solve.id}`} className="font-medium text-emerald-400 hover:underline">
                       3D Replay →
                     </Link>
                   </div>

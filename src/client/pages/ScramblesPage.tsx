@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUpDown, GitCompareArrows, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { ModernSelect } from "../components/ModernSelect";
 import { EventBadge, EventIcon } from "../components/EventBadge";
 import { CubeLoader } from "../components/CubeLoader";
@@ -21,12 +21,13 @@ export function ScramblesPage() {
   const [loading, setLoading] = useState(true);
   const [event, setEvent] = useState("");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState("date_desc");
   const [onlyMultiple, setOnlyMultiple] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    const params = new URLSearchParams({ limit: "40" });
+    const params = new URLSearchParams({ limit: "40", sort });
     if (event) params.set("event", event);
     if (q.trim()) params.set("q", q.trim());
     if (onlyMultiple) params.set("has_multiple", "1");
@@ -42,7 +43,7 @@ export function ScramblesPage() {
       });
 
     return () => controller.abort();
-  }, [event, q, onlyMultiple]);
+  }, [event, q, sort, onlyMultiple]);
 
   return (
     <div className="space-y-6">
@@ -88,6 +89,17 @@ export function ScramblesPage() {
               label: ev.label,
               icon: <EventIcon event={ev.id} className="text-sm" />,
             })),
+          ]}
+        />
+        <ModernSelect
+          ariaLabel="Sort scrambles"
+          className="sm:w-44"
+          icon={<ArrowUpDown className="h-4 w-4" />}
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "date_desc", label: "Newest" },
+            { value: "solves_desc", label: "Most Recons" },
           ]}
         />
       </div>
@@ -150,13 +162,13 @@ export function ScramblesPage() {
 
               <div className="mt-4 flex items-center justify-between border-t border-zinc-800/70 pt-3 text-xs">
                 <Link
-                  to={`/scramble/${sc.id}`}
+                  to={`/recons/scrambles/${sc.id}`}
                   className="font-medium text-emerald-400 hover:underline"
                 >
                   Compare Solutions →
                 </Link>
                 <Link
-                  to={`/new?scramble_id=${sc.id}`}
+                  to={`/recons/new?scramble_id=${sc.id}`}
                   className="inline-flex items-center gap-1 text-zinc-400 hover:text-zinc-100"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Recon

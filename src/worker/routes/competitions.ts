@@ -164,7 +164,7 @@ interface CompetitionSummaryRow {
 competitionsRoutes.get("/", async (c) => {
   const type = (c.req.query("type") || "all").toLowerCase();
   const q = c.req.query("q")?.trim().toLowerCase() || "";
-  const sort = c.req.query("sort") || "solves_desc";
+  const sort = c.req.query("sort") || "date_desc";
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10));
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "36", 10)));
   const offset = (page - 1) * limit;

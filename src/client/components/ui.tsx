@@ -141,11 +141,11 @@ export function StatCard({
 export function ReconsSubNav() {
   const location = useLocation();
   const activeId =
-    location.pathname.startsWith("/competitions") || location.pathname.startsWith("/competition/")
+    location.pathname.startsWith("/recons/competitions")
       ? "competitions"
-      : location.pathname.startsWith("/scrambles") || location.pathname.startsWith("/scramble/")
+      : location.pathname.startsWith("/recons/scrambles")
         ? "scrambles"
-        : location.pathname === "/new"
+        : location.pathname === "/recons/new"
           ? "new"
           : "solves";
 
@@ -159,19 +159,19 @@ export function ReconsSubNav() {
           {
             id: "competitions",
             label: "Competitions",
-            to: "/competitions",
+            to: "/recons/competitions",
             icon: <Trophy className="h-3.5 w-3.5" />,
           },
           {
             id: "scrambles",
             label: "Scrambles",
-            to: "/scrambles",
+            to: "/recons/scrambles",
             icon: <GitCompareArrows className="h-3.5 w-3.5" />,
           },
         ]}
       />
       <Link
-        to="/new"
+        to="/recons/new"
         aria-current={activeId === "new" ? "page" : undefined}
         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-400"
       >

@@ -37,7 +37,7 @@ export function CompetitionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const type = searchParams.get("type") ?? "all";
   const q = searchParams.get("q") ?? "";
-  const sort = searchParams.get("sort") ?? "solves_desc";
+  const sort = searchParams.get("sort") ?? "date_desc";
   const page = parseInt(searchParams.get("page") ?? "1", 10);
 
   const [searchInput, setSearchInput] = useState(q);
@@ -161,7 +161,7 @@ export function CompetitionsPage() {
           {data.items.map((comp) => (
             <Link
               key={comp.comp_key}
-              to={`/competition/${encodeURIComponent(comp.comp_key)}`}
+              to={`/recons/competitions/${encodeURIComponent(comp.comp_key)}`}
               className="group flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 transition hover:border-emerald-500/40 hover:bg-zinc-900/70"
             >
               <div className="space-y-2.5">

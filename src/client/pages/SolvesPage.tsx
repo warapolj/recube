@@ -579,7 +579,7 @@ export function SolvesPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <Link
-                      to={`/solve/${solve.id}`}
+                      to={`/recons/solve/${solve.id}`}
                       className="flex min-w-0 items-center gap-2.5 hover:text-emerald-300"
                     >
                       <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
@@ -602,7 +602,7 @@ export function SolvesPage() {
                       <div className="flex items-center gap-1.5">
                         <RecordBadges tags={solve.tags} size="xs" />
                         <Link
-                          to={`/solve/${solve.id}`}
+                          to={`/recons/solve/${solve.id}`}
                           className="font-mono text-lg font-bold leading-none text-emerald-400 hover:underline"
                         >
                           {solve.time_display}
@@ -621,7 +621,7 @@ export function SolvesPage() {
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
                     <Link
-                      to={`/competition/${encodeURIComponent(
+                      to={`/recons/competitions/${encodeURIComponent(
                         solve.competition_id || solve.competition_name || "Unofficial"
                       )}`}
                       className="inline-flex min-w-0 items-center gap-1 truncate hover:text-emerald-300"
@@ -644,7 +644,7 @@ export function SolvesPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Link
-                        to={`/scramble/${solve.scramble_id}`}
+                        to={`/recons/scrambles/${solve.scramble_id}`}
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                           (solve.sibling_count ?? 1) > 1
                             ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
@@ -655,7 +655,7 @@ export function SolvesPage() {
                         {(solve.sibling_count ?? 1) > 1 ? `${solve.sibling_count}` : "Scramble"}
                       </Link>
                       <Link
-                        to={`/solve/${solve.id}`}
+                        to={`/recons/solve/${solve.id}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500 hover:text-zinc-950"
                       >
                         <Play className="h-3 w-3 fill-current" aria-hidden="true" />
@@ -694,7 +694,7 @@ export function SolvesPage() {
                       <tr key={solve.id} className="group transition hover:bg-zinc-800/40">
                         <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-emerald-400">
                           <div className="inline-flex items-center gap-1.5">
-                            <Link to={`/solve/${solve.id}`} className="hover:underline">
+                            <Link to={`/recons/solve/${solve.id}`} className="hover:underline">
                               {solve.time_display}
                             </Link>
                             <RecordBadges tags={solve.tags} size="xs" />
@@ -705,7 +705,7 @@ export function SolvesPage() {
                         </td>
                         <td className="px-4 py-3 font-medium text-zinc-100">
                           <Link
-                            to={`/solve/${solve.id}`}
+                            to={`/recons/solve/${solve.id}`}
                             className="inline-flex items-center gap-2.5 hover:text-emerald-300"
                           >
                             <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
@@ -727,7 +727,7 @@ export function SolvesPage() {
                         <td className="px-4 py-3 text-zinc-400">{solve.method || "—"}</td>
                         <td className="max-w-[220px] truncate px-4 py-3 text-zinc-300">
                           <Link
-                            to={`/competition/${encodeURIComponent(
+                            to={`/recons/competitions/${encodeURIComponent(
                               solve.competition_id || solve.competition_name || "Unofficial"
                             )}`}
                             className="hover:text-emerald-300 hover:underline"
@@ -744,7 +744,7 @@ export function SolvesPage() {
                         </td>
                         <td className="px-4 py-3">
                           <Link
-                            to={`/scramble/${solve.scramble_id}`}
+                            to={`/recons/scrambles/${solve.scramble_id}`}
                             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
                               (solve.sibling_count ?? 1) > 1
                                 ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
@@ -757,7 +757,7 @@ export function SolvesPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <Link
-                            to={`/solve/${solve.id}`}
+                            to={`/recons/solve/${solve.id}`}
                             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
                           >
                             <Play className="h-3 w-3 fill-current" aria-hidden="true" />

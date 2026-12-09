@@ -252,7 +252,7 @@ export function NewReconPage() {
         setSubmitting(false);
         return;
       }
-      navigate(`/solve/${data.id}`);
+      navigate(`/recons/solve/${data.id}`);
     } catch (err) {
       setError(String(err));
       setSubmitting(false);
@@ -314,7 +314,7 @@ export function NewReconPage() {
                   <span>
                     Want to add a reconstruction for an existing competition or scramble? Click{" "}
                     <strong className="text-zinc-200">+ Add Recon</strong> directly from any{" "}
-                    <Link to="/competitions" className="text-emerald-400 underline hover:text-emerald-300">
+                    <Link to="/recons/competitions" className="text-emerald-400 underline hover:text-emerald-300">
                       Competition
                     </Link>{" "}
                     or Solve page.

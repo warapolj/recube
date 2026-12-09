@@ -738,7 +738,7 @@ function ReconAlgsView() {
                     {visibleSolvers.map((sv) => {
                       const targetUrl =
                         sv.uses === 1 && sv.solves[0]
-                          ? `/solve/${sv.solves[0].id}`
+                          ? `/recons/solve/${sv.solves[0].id}`
                           : `/recons?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(v.normalized_alg)}`;
                       return (
                         <Link
@@ -832,7 +832,7 @@ function ReconAlgsView() {
                     .map((sv) => {
                       const targetUrl =
                         sv.uses === 1 && sv.solves[0]
-                          ? `/solve/${sv.solves[0].id}`
+                          ? `/recons/solve/${sv.solves[0].id}`
                           : `/recons?solver=${encodeURIComponent(sv.solver_name)}&q=${encodeURIComponent(solversModal.alg)}`;
                       return (
                         <Link

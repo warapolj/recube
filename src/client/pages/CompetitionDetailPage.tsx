@@ -223,7 +223,7 @@ export function CompetitionDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackButton fallbackTo="/competitions" fallbackLabel="All Competitions" />
+        <BackButton fallbackTo="/recons/competitions" fallbackLabel="All Competitions" />
         {competition.is_official && competition.id && (
           <a
             href={`https://www.worldcubeassociation.org/competitions/${competition.id}`}
@@ -496,14 +496,14 @@ export function CompetitionDetailPage() {
 
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
-                    to={`/new?scramble_id=${group.scramble_id}`}
+                    to={`/recons/new?scramble_id=${group.scramble_id}`}
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500 hover:text-zinc-950"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Recon
                   </Link>
                   <Link
-                    to={`/scramble/${group.scramble_id}`}
+                    to={`/recons/scrambles/${group.scramble_id}`}
                     className="inline-flex items-center gap-1 text-xs font-medium text-zinc-300 hover:text-emerald-300 hover:underline"
                   >
                     <GitCompareArrows className="h-3.5 w-3.5" />
@@ -523,7 +523,7 @@ export function CompetitionDetailPage() {
                     className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-3 py-2.5 transition hover:border-zinc-700"
                   >
                     <Link
-                      to={`/solve/${solve.id}`}
+                      to={`/recons/solve/${solve.id}`}
                       className="flex min-w-0 items-center gap-2.5 hover:text-emerald-300"
                     >
                       <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
@@ -547,7 +547,7 @@ export function CompetitionDetailPage() {
                         {solve.time_display}
                       </span>
                       <Link
-                        to={`/solve/${solve.id}`}
+                        to={`/recons/solve/${solve.id}`}
                         className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 hover:bg-emerald-500 hover:text-zinc-950"
                       >
                         <Play className="h-3 w-3 fill-current" />
@@ -601,7 +601,7 @@ export function CompetitionDetailPage() {
                 {sg.solves.map((s) => (
                   <Link
                     key={s.id}
-                    to={`/solve/${s.id}`}
+                    to={`/recons/solve/${s.id}`}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs transition hover:border-emerald-500/40 hover:bg-zinc-900"
                   >
                     <EventIcon event={s.event} className="text-xs text-zinc-400" />
@@ -630,7 +630,7 @@ export function CompetitionDetailPage() {
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/45 p-4"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <Link to={`/solve/${solve.id}`} className="flex min-w-0 items-center gap-2.5">
+                  <Link to={`/recons/solve/${solve.id}`} className="flex min-w-0 items-center gap-2.5">
                     <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                     <div className="min-w-0 leading-tight">
                       <div className="flex items-center gap-1.5 truncate font-semibold text-zinc-100">
@@ -646,7 +646,7 @@ export function CompetitionDetailPage() {
                     </div>
                   </Link>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Link to={`/solve/${solve.id}`} className="font-mono text-lg font-bold text-emerald-400">
+                    <Link to={`/recons/solve/${solve.id}`} className="font-mono text-lg font-bold text-emerald-400">
                       {solve.time_display}
                     </Link>
                     <div className="flex items-center gap-1">
@@ -667,7 +667,7 @@ export function CompetitionDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Link
-                      to={`/scramble/${solve.scramble_id}`}
+                      to={`/recons/scrambles/${solve.scramble_id}`}
                       className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
                         (solve.sibling_count ?? 1) > 1
                           ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
@@ -678,7 +678,7 @@ export function CompetitionDetailPage() {
                       {(solve.sibling_count ?? 1) > 1 ? solve.sibling_count : "Scramble"}
                     </Link>
                     <Link
-                      to={`/solve/${solve.id}`}
+                      to={`/recons/solve/${solve.id}`}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30"
                     >
                       <Play className="h-3 w-3 fill-current" /> Recon
@@ -707,7 +707,7 @@ export function CompetitionDetailPage() {
                 {solves.map((solve) => (
                   <tr key={solve.id} className="transition hover:bg-zinc-800/40">
                     <td className="px-4 py-3 font-mono font-bold text-emerald-400">
-                      <Link to={`/solve/${solve.id}`} className="hover:underline">
+                      <Link to={`/recons/solve/${solve.id}`} className="hover:underline">
                         {solve.time_display}
                       </Link>
                     </td>
@@ -725,7 +725,7 @@ export function CompetitionDetailPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <Link to={`/solve/${solve.id}`} className="inline-flex items-center gap-2.5 hover:text-emerald-300">
+                      <Link to={`/recons/solve/${solve.id}`} className="inline-flex items-center gap-2.5 hover:text-emerald-300">
                         <SolverAvatar name={solve.solver_name} avatarUrl={solve.solver_avatar} size="md" />
                         <div className="min-w-0 leading-tight">
                           <div className="flex items-center gap-1.5 font-medium text-zinc-100">
@@ -748,7 +748,7 @@ export function CompetitionDetailPage() {
                     </td>
                     <td className="px-4 py-3">
                       <Link
-                        to={`/scramble/${solve.scramble_id}`}
+                        to={`/recons/scrambles/${solve.scramble_id}`}
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium ${
                           (solve.sibling_count ?? 1) > 1
                             ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
@@ -761,7 +761,7 @@ export function CompetitionDetailPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link
-                        to={`/solve/${solve.id}`}
+                        to={`/recons/solve/${solve.id}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-zinc-950"
                       >
                         <Play className="h-3 w-3 fill-current" /> Recon

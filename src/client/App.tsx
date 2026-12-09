@@ -1,4 +1,4 @@
-import { BrowserRouter, Link, Outlet, Route, Routes } from "react-router";
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router";
 import { Navbar } from "./components/Navbar";
 import { ReconsSubNav } from "./components/ui";
 import { SolvesPage } from "./pages/SolvesPage";
@@ -23,6 +23,13 @@ function ReconsLayout() {
   );
 }
 
+function LegacyRedirect({ toPrefix }: { toPrefix: string }) {
+  const { id, key } = useParams();
+  const { search } = useLocation();
+  const suffix = id ? `/${encodeURIComponent(id)}` : key ? `/${encodeURIComponent(key)}` : "";
+  return <Navigate to={`${toPrefix}${suffix}${search}`} replace />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -33,15 +40,23 @@ export function App() {
             <Route path="/" element={<HomePage />} />
 
             {/* Recons section (Solves, Competitions, Scrambles, New Recon) */}
-            <Route element={<ReconsLayout />}>
-              <Route path="/recons" element={<SolvesPage />} />
-              <Route path="/new" element={<NewReconPage />} />
-              <Route path="/solve/:id" element={<SolveDetailPage />} />
-              <Route path="/competitions" element={<CompetitionsPage />} />
-              <Route path="/competition/:key" element={<CompetitionDetailPage />} />
-              <Route path="/scrambles" element={<ScramblesPage />} />
-              <Route path="/scramble/:id" element={<ScrambleDetailPage />} />
+            <Route path="/recons" element={<ReconsLayout />}>
+              <Route index element={<SolvesPage />} />
+              <Route path="new" element={<NewReconPage />} />
+              <Route path="solve/:id" element={<SolveDetailPage />} />
+              <Route path="competitions" element={<CompetitionsPage />} />
+              <Route path="competitions/:key" element={<CompetitionDetailPage />} />
+              <Route path="scrambles" element={<ScramblesPage />} />
+              <Route path="scrambles/:id" element={<ScrambleDetailPage />} />
             </Route>
+
+            {/* Backward-compatible redirects from legacy Recons paths */}
+            <Route path="/new" element={<LegacyRedirect toPrefix="/recons/new" />} />
+            <Route path="/solve/:id" element={<LegacyRedirect toPrefix="/recons/solve" />} />
+            <Route path="/competitions" element={<LegacyRedirect toPrefix="/recons/competitions" />} />
+            <Route path="/competition/:key" element={<LegacyRedirect toPrefix="/recons/competitions" />} />
+            <Route path="/scrambles" element={<LegacyRedirect toPrefix="/recons/scrambles" />} />
+            <Route path="/scramble/:id" element={<LegacyRedirect toPrefix="/recons/scrambles" />} />
 
             <Route path="/algs" element={<AlgsPage />} />
             <Route path="/trainer" element={<TrainerPage />} />

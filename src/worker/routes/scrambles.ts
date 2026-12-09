@@ -13,12 +13,13 @@ scramblesRoutes.get("/", async (c) => {
   const competition = c.req.query("competition")?.trim() || "";
   const q = c.req.query("q")?.trim() || "";
   const hasMultiple = c.req.query("has_multiple") === "1";
+  const sort = c.req.query("sort") || "date_desc";
   const page = Math.max(1, parseInt(c.req.query("page") || "1", 10));
   const limit = Math.min(100, Math.max(1, parseInt(c.req.query("limit") || "30", 10)));
   const offset = (page - 1) * limit;
 
   const ver = await getCacheVersion(c.env.CACHE);
-  const kvKey = `api:scrambles:${ver}:${event}|${competition}|${q.toLowerCase()}|${hasMultiple ? 1 : 0}|${page}|${limit}`;
+  const kvKey = `api:scrambles:${ver}:${event}|${competition}|${q.toLowerCase()}|${hasMultiple ? 1 : 0}|${sort}|${page}|${limit}`;
   const cached = await c.env.CACHE.get(kvKey, "json");
   if (cached) {
     c.header("Cache-Control", "public, max-age=120, s-maxage=600");
@@ -44,17 +45,22 @@ scramblesRoutes.get("/", async (c) => {
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
   const havingSql = hasMultiple ? "HAVING COUNT(s.id) >= 2" : "";
+  const orderSql =
+    sort === "solves_desc"
+      ? "ORDER BY solve_count DESC, COALESCE(latest_date, sc.created_at) DESC, sc.id DESC"
+      : "ORDER BY COALESCE(latest_date, sc.created_at) DESC, sc.id DESC";
 
   const rows = await c.env.DB.prepare(
     `SELECT
        sc.*,
-       COUNT(s.id) AS solve_count
+       COUNT(s.id) AS solve_count,
+       MAX(s.solve_date) AS latest_date
      FROM scrambles sc
      LEFT JOIN solves s ON s.scramble_id = sc.id
      ${whereSql}
      GROUP BY sc.id
      ${havingSql}
-     ORDER BY solve_count DESC, sc.id DESC
+     ${orderSql}
      LIMIT ? OFFSET ?`
   )
     .bind(...params, limit, offset)

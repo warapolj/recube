@@ -13,20 +13,7 @@ export function Navbar() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isActive = (to: string) => {
-    if (to === "/recons") {
-      return (
-        location.pathname === "/recons" ||
-        location.pathname === "/new" ||
-        location.pathname.startsWith("/solve/") ||
-        location.pathname.startsWith("/competitions") ||
-        location.pathname.startsWith("/competition/") ||
-        location.pathname.startsWith("/scrambles") ||
-        location.pathname.startsWith("/scramble/")
-      );
-    }
-    return location.pathname.startsWith(to);
-  };
+  const isActive = (to: string) => location.pathname.startsWith(to);
 
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-md">
