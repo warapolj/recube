@@ -59,6 +59,7 @@ interface CompetitionDetailResponse {
   events: Array<{ event: string; count: number }>;
   podiums: PodiumEntry[];
   solves: EnrichedSolve[];
+  wca_loaded?: boolean;
 }
 
 function MedalBadge({ pos }: { pos?: number | null }) {
@@ -78,20 +79,63 @@ export function CompetitionDetailPage() {
   const [data, setData] = useState<CompetitionDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Fetch full competition bundle ONCE per competition key (instant from D1/KV),
+  // then enrich official WCA podiums & rounds in the background without blocking UI.
   useEffect(() => {
     if (!key) return;
+    const controller = new AbortController();
     setLoading(true);
-    const params = new URLSearchParams({ sort });
-    if (event) params.set("event", event);
 
-    fetch(`/api/competitions/${encodeURIComponent(key)}?${params.toString()}`)
+    fetch(`/api/competitions/${encodeURIComponent(key)}`, { signal: controller.signal })
       .then((r) => (r.ok ? (r.json() as Promise<CompetitionDetailResponse>) : Promise.reject()))
       .then((res) => {
         setData(res);
         setLoading(false);
+
+        if (res.competition.is_official && res.wca_loaded === false) {
+          fetch(`/api/competitions/${encodeURIComponent(key)}/wca`, { signal: controller.signal })
+            .then((r) =>
+              r.ok
+                ? (r.json() as Promise<{
+                    podiums: PodiumEntry[];
+                    solve_enrichment: Record<
+                      number,
+                      {
+                        round_name: string | null;
+                        round_order: number;
+                        attempt_num: number | null;
+                        podium_pos: number | null;
+                      }
+                    >;
+                  }>)
+                : null
+            )
+            .then((wca) => {
+              if (!wca) return;
+              setData((prev) => {
+                if (!prev || prev.competition.key !== res.competition.key) return prev;
+                return {
+                  ...prev,
+                  wca_loaded: true,
+                  podiums: wca.podiums,
+                  solves: prev.solves.map((s) => ({
+                    ...s,
+                    ...(wca.solve_enrichment[s.id] ?? {}),
+                  })),
+                };
+              });
+            })
+            .catch(() => {
+              // Silent fallback if WCA API is slow/unreachable
+            });
+        }
       })
-      .catch(() => setLoading(false));
-  }, [key, event, sort]);
+      .catch((err) => {
+        if (err?.name !== "AbortError") setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [key]);
 
   const updateParam = (k: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -100,16 +144,34 @@ export function CompetitionDetailPage() {
     setSearchParams(next, { replace: true });
   };
 
+  // Instant client-side filtering & sorting (zero refetches / zero loading flashes)
+  const filteredSolves = useMemo(() => {
+    const base = event ? (data?.solves ?? []).filter((s) => s.event === event) : (data?.solves ?? []);
+    return [...base].sort((a, b) => {
+      if (sort === "date_desc") {
+        return (b.solve_date || "").localeCompare(a.solve_date || "") || b.id - a.id;
+      }
+      if (sort === "tps_desc") return (b.tps ?? 0) - (a.tps ?? 0);
+      const aDnf = a.is_dnf === 1 || a.time_centis === null ? 1 : 0;
+      const bDnf = b.is_dnf === 1 || b.time_centis === null ? 1 : 0;
+      if (aDnf !== bDnf) return aDnf - bDnf;
+      return (a.time_centis ?? 999999) - (b.time_centis ?? 999999);
+    });
+  }, [data?.solves, event, sort]);
+
   // Group podiums by event
   const podiumsByEvent = useMemo(() => {
     const map = new Map<string, PodiumEntry[]>();
-    for (const p of data?.podiums ?? []) {
+    const listPodiums = event
+      ? (data?.podiums ?? []).filter((p) => p.event === event)
+      : (data?.podiums ?? []);
+    for (const p of listPodiums) {
       const list = map.get(p.event) ?? [];
       list.push(p);
       map.set(p.event, list);
     }
     return Array.from(map.entries());
-  }, [data?.podiums]);
+  }, [data?.podiums, event]);
 
   // Group solves by Scramble (multi-recon scrambles + Final rounds first!)
   const scrambleGroups = useMemo(() => {
@@ -126,7 +188,7 @@ export function CompetitionDetailPage() {
       }
     >();
 
-    for (const s of data?.solves ?? []) {
+    for (const s of filteredSolves) {
       let g = map.get(s.scramble_id);
       if (!g) {
         g = {

@@ -83,16 +83,21 @@ interface CachedWcaCompData {
 async function getWcaCompetitionData(
   env: Env,
   compId: string,
-  relevantSolverWcaIds: Set<string>
+  allowLiveFetch = true,
+  relevantSolverWcaIds?: Set<string>
 ): Promise<CachedWcaCompData | null> {
   const cacheKey = `wca:comp_results_v1:${compId}`;
   const cached = await env.CACHE.get<CachedWcaCompData>(cacheKey, "json");
   if (cached) return cached;
+  if (!allowLiveFetch) return null;
 
   try {
     const res = await fetch(
       `https://www.worldcubeassociation.org/api/v0/competitions/${encodeURIComponent(compId)}/results`,
-      { headers: { Accept: "application/json", "User-Agent": "recube/0.2" } }
+      {
+        headers: { Accept: "application/json", "User-Agent": "recube/0.2" },
+        signal: AbortSignal.timeout(8000),
+      }
     );
     if (!res.ok) return null;
     const rows = (await res.json()) as WcaResultRow[];
@@ -118,7 +123,7 @@ async function getWcaCompetitionData(
         });
       }
 
-      if (r.wca_id && relevantSolverWcaIds.has(r.wca_id)) {
+      if (r.wca_id && (!relevantSolverWcaIds || relevantSolverWcaIds.has(r.wca_id))) {
         const key = `${localEvent}::${r.wca_id}`;
         const roundInfo = ROUND_LABELS[r.round_type_id] ?? { name: `Round ${r.round_type_id}`, order: 9 };
         if (!roundsBySolver[key]) roundsBySolver[key] = [];
@@ -350,10 +355,8 @@ competitionsRoutes.get("/:key", async (c) => {
     }));
 
     if (compId) {
-      const solverWcaIds = new Set(
-        solvesRes.results.map((s) => s.solver_wca_id).filter((id): id is string => Boolean(id))
-      );
-      const wcaData = await getWcaCompetitionData(c.env, compId, solverWcaIds);
+      // Cache-only check here so /api/competitions/:key NEVER blocks on external WCA API!
+      const wcaData = await getWcaCompetitionData(c.env, compId, false);
 
       if (wcaData) {
         const podiumWcaIds = Array.from(new Set(wcaData.podiums.map((p) => p.wca_id)));
@@ -474,6 +477,7 @@ competitionsRoutes.get("/:key", async (c) => {
   });
 
   const podiums = event ? bundle.podiums.filter((p) => p.event === event) : bundle.podiums;
+  const wcaLoaded = !bundle.competition.is_official || bundle.podiums.length > 0;
 
   c.header("Cache-Control", "public, max-age=120, s-maxage=600");
   return c.json({
@@ -481,5 +485,139 @@ competitionsRoutes.get("/:key", async (c) => {
     events: bundle.events,
     podiums,
     solves,
+    wca_loaded: wcaLoaded,
   });
+});
+
+/**
+ * GET /api/competitions/:key/wca
+ * Non-blocking WCA API enrichment for official competitions (podiums + round/attempt mapping).
+ * Fetched in the background by CompetitionDetailPage so the main page renders in <100ms.
+ */
+competitionsRoutes.get("/:key/wca", async (c) => {
+  const key = decodeURIComponent(c.req.param("key")).trim();
+  const ver = await getCacheVersion(c.env.CACHE);
+  const detailKvKey = `api:comp_detail:${ver}:${key}`;
+  const bundle = await c.env.CACHE.get<CachedCompDetail>(detailKvKey, "json");
+  if (!bundle || !bundle.competition.id) {
+    return c.json({ podiums: [], solve_enrichment: {} });
+  }
+
+  const compId = bundle.competition.id;
+  const solverWcaIds = new Set(
+    bundle.solves.map((s) => s.solver_wca_id).filter((id): id is string => Boolean(id))
+  );
+  const wcaData = await getWcaCompetitionData(c.env, compId, true, solverWcaIds);
+  if (!wcaData) {
+    return c.json({ podiums: [], solve_enrichment: {} });
+  }
+
+  const podiumWcaIds = Array.from(new Set(wcaData.podiums.map((p) => p.wca_id)));
+  const avatarMap = new Map<string, string | null>();
+  if (podiumWcaIds.length > 0) {
+    const placeholders = podiumWcaIds.map(() => "?").join(", ");
+    const persons = await c.env.DB.prepare(
+      `SELECT wca_id, avatar_url FROM wca_persons WHERE wca_id IN (${placeholders})`
+    )
+      .bind(...podiumWcaIds)
+      .all<{ wca_id: string; avatar_url: string | null }>();
+    for (const p of persons.results) {
+      avatarMap.set(p.wca_id, p.avatar_url);
+    }
+  }
+
+  const reconCounts = new Map<string, number>();
+  for (const s of bundle.solves) {
+    if (s.solver_wca_id) {
+      const k = `${s.event}::${s.solver_wca_id}`;
+      reconCounts.set(k, (reconCounts.get(k) ?? 0) + 1);
+    }
+  }
+
+  const relevantEvents = new Set(bundle.events.map((e) => e.event));
+  const podiumByEventAndWca = new Map<string, number>();
+  const podiums: CompetitionPodiumEntry[] = wcaData.podiums
+    .filter((p) => relevantEvents.has(p.event))
+    .map((p) => {
+      const k = `${p.event}::${p.wca_id}`;
+      podiumByEventAndWca.set(k, p.pos);
+      return {
+        ...p,
+        avatar_url: avatarMap.get(p.wca_id) ?? null,
+        recon_count: reconCounts.get(k) ?? 0,
+      };
+    });
+
+  const solveEnrichment: Record<
+    number,
+    { round_name: string | null; round_order: number; attempt_num: number | null; podium_pos: number | null }
+  > = {};
+
+  for (const s of bundle.solves) {
+    let round_name = s.round_name;
+    let round_order = s.round_order;
+    let attempt_num = s.attempt_num;
+    let podium_pos = s.podium_pos;
+
+    if (s.solver_wca_id) {
+      const k = `${s.event}::${s.solver_wca_id}`;
+      podium_pos = podiumByEventAndWca.get(k) ?? null;
+      const rounds = wcaData.roundsBySolver[k];
+      if (rounds && s.time_centis) {
+        const sortedRounds = [...rounds].sort((a, b) => a.round_order - b.round_order);
+        for (const r of sortedRounds) {
+          const idx = r.attempts.findIndex((a) => a === s.time_centis);
+          if (idx >= 0) {
+            round_name = r.round_name;
+            round_order = r.round_order;
+            attempt_num = idx + 1;
+            break;
+          }
+        }
+      }
+    }
+
+    solveEnrichment[s.id] = { round_name, round_order, attempt_num, podium_pos };
+  }
+
+  // Propagate inferred round to sibling solves sharing the same scramble
+  const scrambleRoundMap = new Map<
+    number,
+    { round_name: string; round_order: number; attempt_num: number | null }
+  >();
+  for (const s of bundle.solves) {
+    const info = solveEnrichment[s.id];
+    if (info?.round_name && !scrambleRoundMap.has(s.scramble_id)) {
+      scrambleRoundMap.set(s.scramble_id, {
+        round_name: info.round_name,
+        round_order: info.round_order,
+        attempt_num: info.attempt_num,
+      });
+    }
+  }
+  for (const s of bundle.solves) {
+    const info = solveEnrichment[s.id];
+    if (info && !info.round_name) {
+      const inferred = scrambleRoundMap.get(s.scramble_id);
+      if (inferred) {
+        info.round_name = inferred.round_name;
+        info.round_order = inferred.round_order;
+        info.attempt_num = inferred.attempt_num;
+      }
+    }
+  }
+
+  // Update cached detail bundle so future requests get podiums/rounds in 0ms!
+  const updatedBundle: CachedCompDetail = {
+    ...bundle,
+    podiums,
+    solves: bundle.solves.map((s) => ({
+      ...s,
+      ...(solveEnrichment[s.id] ?? {}),
+    })),
+  };
+  await c.env.CACHE.put(detailKvKey, JSON.stringify(updatedBundle), { expirationTtl: 7200 });
+
+  c.header("Cache-Control", "public, max-age=300, s-maxage=3600");
+  return c.json({ podiums, solve_enrichment: solveEnrichment });
 });
