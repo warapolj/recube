@@ -40,6 +40,7 @@ wcaRoutes.get("/persons", async (c) => {
     if (/^\d{4}[a-zA-Z]{4}\d{2}$/.test(q)) {
       const directRes = await fetch(`${WCA_API_BASE}/persons/${q.toUpperCase()}`, {
         headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" },
+        signal: AbortSignal.timeout(4500),
       });
       if (directRes.ok) {
         const direct = (await directRes.json()) as {
@@ -64,7 +65,10 @@ wcaRoutes.get("/persons", async (c) => {
     // 3. Query WCA /search/users for broader matches
     const res = await fetch(
       `${WCA_API_BASE}/search/users?q=${encodeURIComponent(q)}&persons_table=true`,
-      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" } }
+      {
+        headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" },
+        signal: AbortSignal.timeout(4500),
+      }
     );
     if (res.ok) {
       const data = (await res.json()) as {
@@ -126,10 +130,13 @@ wcaRoutes.get("/competitions", async (c) => {
   try {
     const res = await fetch(
       `${WCA_API_BASE}/competitions?q=${encodeURIComponent(q)}&page=${page}&per_page=${perPage}`,
-      { headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" } }
+      {
+        headers: { Accept: "application/json", "User-Agent": "recube-app/0.2" },
+        signal: AbortSignal.timeout(4500),
+      }
     );
     if (!res.ok) {
-      return c.json({ items: [], page, has_more: false, error: `WCA API returned ${res.status}` });
+      throw new Error(`WCA API returned ${res.status}`);
     }
     const data = (await res.json()) as Array<{
       id: string;
@@ -158,6 +165,19 @@ wcaRoutes.get("/competitions", async (c) => {
     await c.env.CACHE.put(cacheKey, JSON.stringify(payload), { expirationTtl: 21600 });
     return c.json(payload);
   } catch (err) {
-    return c.json({ items: [], page, has_more: false, error: String(err) });
+    // Fallback to local D1 wca_competitions if WCA API times out or is unreachable
+    const like = `%${q}%`;
+    const local = await c.env.DB.prepare(
+      "SELECT id, name, country_iso2, city, start_date, is_wca FROM wca_competitions WHERE name LIKE ? OR id LIKE ? OR city LIKE ? ORDER BY start_date DESC LIMIT ?"
+    )
+      .bind(like, like, like, perPage)
+      .all();
+    return c.json({
+      items: local.results,
+      page,
+      has_more: false,
+      source: "local-fallback",
+      error: String(err),
+    });
   }
 });

@@ -21,15 +21,21 @@ export function ScramblesPage() {
   const [loading, setLoading] = useState(true);
   const [event, setEvent] = useState("");
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [sort, setSort] = useState("date_desc");
   const [onlyMultiple, setOnlyMultiple] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQ(q.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     const params = new URLSearchParams({ limit: "40", sort });
     if (event) params.set("event", event);
-    if (q.trim()) params.set("q", q.trim());
+    if (debouncedQ) params.set("q", debouncedQ);
     if (onlyMultiple) params.set("has_multiple", "1");
 
     fetch(`/api/scrambles?${params.toString()}`, { signal: controller.signal })
@@ -43,7 +49,7 @@ export function ScramblesPage() {
       });
 
     return () => controller.abort();
-  }, [event, q, sort, onlyMultiple]);
+  }, [event, debouncedQ, sort, onlyMultiple]);
 
   return (
     <div className="space-y-6">
