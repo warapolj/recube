@@ -4,6 +4,40 @@ import { identifyOllCase, identifyPllCase } from "./recognizer";
 
 const ROTATION_REGEX = /^[xyz](2'?|'|2)?$/;
 const AUF_REGEX = /^U(2'?|'|2)?$/;
+const MOVE_PART_REGEX = /^(\d?[UDRLFB]w?|[udrlfbMESxyz])(2'|2|'|3)?$/;
+
+/**
+ * Normalize a reconstruction algorithm for deduplication & Pro Usage grouping:
+ * - Merges consecutive same-direction quarter turns (U U -> U2, U' U' -> U2, R R -> R2, D D -> D2)
+ * - Normalizes 180° prime notation (U2' -> U2, R2' -> R2)
+ * - Preserves opposite-direction lockups/regrips (U U', U U' U, R R' R) untouched.
+ */
+export function normalizeReconAlg(movesStr: string): string {
+  const tokens = tokenizeMoves(movesStr);
+  const stack: Array<{ base: string; q: 1 | 2 | 3 }> = [];
+
+  for (const tok of tokens) {
+    const m = MOVE_PART_REGEX.exec(tok);
+    if (!m) continue;
+    const base = m[1];
+    const mod = m[2] ?? "";
+    let q: 1 | 2 | 3 = 1;
+    if (mod === "'" || mod === "3") q = 3;
+    else if (mod === "2" || mod === "2'") q = 2;
+
+    const top = stack[stack.length - 1];
+    // Merge ONLY same-direction quarter turns (U + U -> U2, U' + U' -> U2), NOT U + U'
+    if (top && top.base === base && top.q === q && (q === 1 || q === 3)) {
+      top.q = 2;
+    } else {
+      stack.push({ base, q });
+    }
+  }
+
+  return stack
+    .map((s) => `${s.base}${s.q === 1 ? "" : s.q === 2 ? "2" : "'"}`)
+    .join(" ");
+}
 
 /**
  * Normalize a scramble string and compute a deterministic canonical hash
@@ -68,7 +102,7 @@ export function stripAuf(movesStr: string): { preAuf: string; coreAlg: string; p
   const core = tokens.slice(start, end).join(" ");
   return {
     preAuf: pre.join(" "),
-    coreAlg: core || tokens.join(" "),
+    coreAlg: normalizeReconAlg(core || tokens.join(" ")),
     postAuf: post.join(" "),
   };
 }

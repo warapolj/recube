@@ -27,7 +27,7 @@ import {
   type ParsedMoveNxN,
 } from "../src/shared/cubing/moveParserNxN";
 
-const VERIFIER_VERSION = 1;
+const VERIFIER_VERSION = 2;
 const CACHE_PATH = resolve(process.cwd(), "scripts/.alg-verify-cache.json");
 const PUBLIC_ALGS_DIR = resolve(process.cwd(), "public/algs");
 
@@ -66,6 +66,55 @@ function hashCase(c: CuratedAlgCase): string {
 }
 
 const VALID_NXN_TOKEN = /^(\d+)?([UDRLFB])(w)?(2'|2|'|3)?$|^([udrlfbMESxyz])(2'|2|'|3)?$/;
+
+/** Canonicalize a cubic alg (merging U U -> U2, U2' -> U2, r -> Rw, cancelling R R') for duplicate detection. */
+function canonicalizeCubicForDedup(alg: string): string {
+  const rawTokens = alg
+    .replace(/\/\/.*$/gm, "")
+    .replace(/[()[\],]/g, " ")
+    .replace(/[’‘`]/g, "'")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const stack: Array<{ base: string; q: number }> = [];
+  for (const tok of rawTokens) {
+    const m = VALID_NXN_TOKEN.exec(tok);
+    if (!m) {
+      stack.push({ base: tok, q: 1 });
+      continue;
+    }
+    let base: string;
+    let mod: string;
+    if (m[2]) {
+      const num = m[1] ?? "";
+      const face = m[2];
+      const w = m[3] ?? "";
+      const normNum = w && num === "2" ? "" : num;
+      base = `${normNum}${face}${w}`;
+      mod = m[4] ?? "";
+    } else {
+      const b = m[5];
+      base = /^[udrlfb]$/.test(b) ? `${b.toUpperCase()}w` : b;
+      mod = m[6] ?? "";
+    }
+    let q = 1;
+    if (mod === "'" || mod === "3") q = 3;
+    else if (mod === "2" || mod === "2'") q = 2;
+
+    const top = stack[stack.length - 1];
+    if (top && top.base === base) {
+      const sum = (top.q + q) % 4;
+      if (sum === 0) stack.pop();
+      else top.q = sum;
+    } else {
+      stack.push({ base, q });
+    }
+  }
+  return stack
+    .map((s) => `${s.base}${s.q === 1 ? "" : s.q === 2 ? "2" : "'"}`)
+    .join(" ");
+}
 
 /** Detect any garbage/non-move tokens in a cubic algorithm string. */
 function findInvalidNxNTokens(alg: string): string[] {
@@ -232,8 +281,9 @@ function verifyCase(meta: AlgSetMeta, algCase: CuratedAlgCase): AlgFailure[] {
     return failures;
   }
 
-  // First check token validity on every alg
+  // First check token validity AND duplicate-within-case on every alg
   const parsedAlgs: ParsedMoveNxN[][] = [];
+  const seenCanonInCase = new Map<string, number>();
   for (let i = 0; i < algCase.algs.length; i++) {
     const alg = algCase.algs[i];
     const invalid = findInvalidNxNTokens(alg);
@@ -248,6 +298,19 @@ function verifyCase(meta: AlgSetMeta, algCase: CuratedAlgCase): AlgFailure[] {
       });
       parsedAlgs.push([]);
     } else {
+      const canon = canonicalizeCubicForDedup(alg);
+      if (seenCanonInCase.has(canon)) {
+        failures.push({
+          set: meta.id,
+          caseId: algCase.id,
+          caseName: algCase.name,
+          algIndex: i,
+          alg,
+          reason: `Duplicate of alt#${seenCanonInCase.get(canon)} after canonicalizing (${canon})`,
+        });
+      } else {
+        seenCanonInCase.set(canon, i);
+      }
       parsedAlgs.push(parseMovesNxN(alg, n));
     }
   }

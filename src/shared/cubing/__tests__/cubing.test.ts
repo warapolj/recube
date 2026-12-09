@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Cube3x3, invertAlg } from "../cube3x3";
 import { identifyOllCase, identifyPllCase } from "../recognizer";
-import { parseReconstruction } from "../parser";
+import { normalizeReconAlg, parseReconstruction } from "../parser";
 import { ALL_CURATED_CASES } from "../algSets";
 
 describe("Cube3x3 & invertAlg", () => {
@@ -60,5 +60,18 @@ describe("Reconstruction Parser", () => {
     expect(parsed.totalStm).toBeGreaterThan(20);
     expect(parsed.detectedAlgs.some((a) => a.category === "OLL" && a.caseName === "OLL 27 (Sune)")).toBe(true);
     expect(parsed.detectedAlgs.some((a) => a.category === "PLL" && a.caseName === "T Perm")).toBe(true);
+  });
+
+  it("normalizes consecutive same-direction quarter turns (U U -> U2, U2' -> U2) while preserving opposite lockups (U U' U)", () => {
+    expect(normalizeReconAlg("R U R' U R U U R'")).toBe("R U R' U R U2 R'");
+    expect(normalizeReconAlg("R U R' U R U' U' R'")).toBe("R U R' U R U2 R'");
+    expect(normalizeReconAlg("R U R' U R U2' R'")).toBe("R U R' U R U2 R'");
+    expect(normalizeReconAlg("R U R' F' R U R' U' R' F R R U' R'")).toBe(
+      "R U R' F' R U R' U' R' F R2 U' R'",
+    );
+    // Preserve opposite-direction lockups untouched
+    expect(normalizeReconAlg("R U U' U R' U' R' F R2 U' R'")).toBe(
+      "R U U' U R' U' R' F R2 U' R'",
+    );
   });
 });
